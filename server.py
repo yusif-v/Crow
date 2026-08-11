@@ -3,12 +3,13 @@
 Crow — local CrowdStrike / Falcon read-only assistant (MCP server).
 Internal codename: Huginn.
 
-Speaks the Model Context Protocol so it can be wired into Hermes Agent's
-built-in MCP client. Every tool is READ-ONLY. The shared read-only logic lives
+Speaks the Model Context Protocol so it can be wired into any MCP-capable client
+(Claude Code, Cursor, Zed, a custom agent, or any LLM harness).
+Every tool is READ-ONLY. The shared read-only logic lives
 in core.py (also used by cli.py) so the two front-ends never diverge.
 
 Run:
-    ./.venv/bin/python server.py            # stdio MCP server (used by Hermes)
+    ./.venv/bin/python server.py            # stdio MCP server (any MCP client)
     ./.venv/bin/python server.py --version  # print codename + version
     ./.venv/bin/python server.py --selftest # list tools + optional live auth ping
 """

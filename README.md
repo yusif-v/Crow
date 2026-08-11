@@ -4,7 +4,7 @@ A local, read-only assistant for your CrowdStrike Falcon tenant.
 
 - **Codename:** *Huginn* — Odin's raven of thought, the one that flies out, observes, and returns with what it saw. Fitting for a watcher that never touches anything.
 - **Scope:** strictly **read-only**. The API client is scoped so the tool physically cannot mutate your tenant (no contain, no RTR, no incident writes).
-- **Front-ends:** a CLI (`cli.py`) and an MCP server (`server.py`) that both wrap the same shared logic in `core.py`, so they never diverge. The MCP server plugs into [Hermes Agent](https://github.com/NousResearch/Hermes) so you can query Falcon by just talking to your terminal.
+- **Front-ends:** a CLI (`cli.py`) and an MCP server (`server.py`) that both wrap the same shared logic in `core.py`, so they never diverge. The MCP server speaks the standard Model Context Protocol, so **any MCP-capable client** can use it — Claude Code, Cursor, Zed, any LLM harness or agent that supports MCP — not just one specific tool.
 
 ```
 Crow (repo)  ── outward name
@@ -34,7 +34,7 @@ See [docs/usage.md](docs/usage.md) for full command reference and examples.
 Crow/
 ├── core.py        # shared read-only Falcon logic (falconpy calls)
 ├── cli.py         # standalone CLI front-end
-├── server.py      # MCP server front-end (for Hermes Agent)
+├── server.py      # MCP server front-end (any MCP-capable client)
 ├── requirements.txt
 ├── .env.example   # credential template (copy to .env, chmod 600)
 ├── .gitignore     # excludes .env and .venv
@@ -68,7 +68,13 @@ Create a **read-only** Falcon API client (see [docs/credentials.md](docs/credent
 ./.venv/bin/crow detections --severity-min 4
 ```
 
-## Wiring into Hermes Agent (optional)
+## Wiring into an AI client (agent-agnostic)
+
+`server.py` is a standard MCP server, so it works with **any MCP-capable client** —
+Claude Code, Cursor, Zed, your own agent, or any LLM harness that supports the
+Model Context Protocol. You are not locked into one tool or model.
+
+### Example: Hermes Agent
 
 Add to `~/.hermes/config.yaml`:
 
@@ -81,8 +87,17 @@ mcp_servers:
     connect_timeout: 60
 ```
 
-Restart Hermes. The `crow_*` tools then appear and you can ask naturally:
+Restart the agent. The `crow_*` tools then appear and you can ask naturally:
 *"show me critical detections in the last 24 hours"*.
+
+### Other MCP clients
+
+Any client that reads an MCP server config (stdio transport) can launch `server.py`
+the same way — point its command at the venv Python and pass `server.py` as the
+argument. The `crow_*` tools are then available to whatever model that client drives.
+
+Prefer not to run an MCP client at all? Use the CLI (`cli.py`) directly — same
+read-only logic, no agent required.
 
 ## Safety model
 
