@@ -90,6 +90,44 @@ mcp_servers:
 Restart the agent. The `crow_*` tools then appear and you can ask naturally:
 *"show me critical detections in the last 24 hours"*.
 
+### Example: Claude Code
+
+Claude Code auto-discovers an `.mcp.json` in the project root. Drop this in
+`~/Development/Projects/Crow/.mcp.json` (or any project where you want Crow
+available):
+
+```json
+{
+  "mcpServers": {
+    "crow": {
+      "command": "/Users/lizard/Development/Projects/Crow/.venv/bin/python",
+      "args": ["/Users/lizard/Development/Projects/Crow/server.py"]
+    }
+  }
+}
+```
+
+Or register it globally from the terminal:
+
+```bash
+claude mcp add crow -- /Users/lizard/Development/Projects/Crow/.venv/bin/python \
+  /Users/lizard/Development/Projects/Crow/server.py
+```
+
+Then in Claude Code: `/mcp` to confirm it connected, and ask naturally.
+
+### Example: Codex (OpenAI Codex CLI)
+
+Codex reads MCP servers from `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.crow]
+command = "/Users/lizard/Development/Projects/Crow/.venv/bin/python"
+args = ["/Users/lizard/Development/Projects/Crow/server.py"]
+```
+
+The `crow_*` tools are then available to Codex in any session.
+
 ### Other MCP clients
 
 Any client that reads an MCP server config (stdio transport) can launch `server.py`
