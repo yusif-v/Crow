@@ -1,0 +1,101 @@
+# Crow
+
+A local, read-only assistant for your CrowdStrike Falcon tenant.
+
+- **Codename:** *Huginn* — Odin's raven of thought, the one that flies out, observes, and returns with what it saw. Fitting for a watcher that never touches anything.
+- **Scope:** strictly **read-only**. The API client is scoped so the tool physically cannot mutate your tenant (no contain, no RTR, no incident writes).
+- **Front-ends:** a CLI (`cli.py`) and an MCP server (`server.py`) that both wrap the same shared logic in `core.py`, so they never diverge. The MCP server plugs into [Hermes Agent](https://github.com/NousResearch/Hermes) so you can query Falcon by just talking to your terminal.
+
+```
+Crow (repo)  ── outward name
+  └─ Huginn   ── internal codename (shown in --version / --selftest only)
+```
+
+## What it can do (v1, read-only)
+
+| Capability | CLI command | MCP tool |
+|---|---|---|
+| List detections | `crow detections` | `crow_list_detections` |
+| Get a detection | `crow detection <id>` | `crow_get_detection` |
+| List alerts | `crow alerts` | `crow_list_alerts` |
+| Get an alert | `crow alert <id>` | `crow_get_alert` |
+| List / search hosts | `crow hosts` | `crow_list_hosts` |
+| Get a host | `crow host --hostname X` | `crow_get_host` |
+| List incidents | `crow incidents` | `crow_list_incidents` |
+| Get an incident | `crow incident <id>` | `crow_get_incident` |
+| IOC lookup (Falcon X) | `crow ioc <value>` | `crow_lookup_ioc` |
+| NG-SIEM / LogScale query | `crow logscale '<query>'` | `crow_query_logscale` |
+
+See [docs/usage.md](docs/usage.md) for full command reference and examples.
+
+## Repository layout
+
+```
+Crow/
+├── core.py        # shared read-only Falcon logic (falconpy calls)
+├── cli.py         # standalone CLI front-end
+├── server.py      # MCP server front-end (for Hermes Agent)
+├── requirements.txt
+├── .env.example   # credential template (copy to .env, chmod 600)
+├── .gitignore     # excludes .env and .venv
+├── README.md
+└── docs/
+    ├── usage.md       # command reference + examples
+    ├── credentials.md # how to create the read-only API client
+    └── architecture.md# how it works / safety model
+```
+
+## Quick start
+
+```bash
+git clone https://github.com/yusif-v/Crow.git
+cd Crow
+python3 -m venv .venv
+./.venv/bin/python -m pip install hatchling wheel setuptools
+./.venv/bin/python -m pip install --no-build-isolation "git+https://github.com/CrowdStrike/falconpy.git"
+./.venv/bin/python -m pip install "mcp==1.9.4" "python-dotenv>=1.0.0"
+cp .env.example .env        # then edit .env with your credentials
+chmod 600 .env
+```
+
+> **Install note:** on some networks PyPI returns an empty package list for `falconpy`
+> (a package filter). Installing it from GitHub source (above) is the workaround.
+> `mcp` and `python-dotenv` install normally from PyPI.
+
+Create a **read-only** Falcon API client (see [docs/credentials.md](docs/credentials.md)), then:
+
+```bash
+./.venv/bin/crow detections --severity-min 4
+```
+
+## Wiring into Hermes Agent (optional)
+
+Add to `~/.hermes/config.yaml`:
+
+```yaml
+mcp_servers:
+  crow:
+    command: "/Users/lizard/Development/Projects/Crow/.venv/bin/python"
+    args: ["/Users/lizard/Development/Projects/Crow/server.py"]
+    timeout: 120
+    connect_timeout: 60
+```
+
+Restart Hermes. The `crow_*` tools then appear and you can ask naturally:
+*"show me critical detections in the last 24 hours"*.
+
+## Safety model
+
+- **Read-only by construction.** The Falcon API client is granted only `*:read`
+  scopes. No write/contain/RTR scope exists, so the server cannot change state.
+- **Credentials stay local.** Your Client ID / Secret live only in a chmod-600
+  `.env` on your machine. They are sent only to CrowdStrike's API. The MCP layer
+  redacts credential-shaped strings from error messages.
+- **No third-party transit.** Queries go directly from your machine to CrowdStrike
+  (and, for NG-SIEM, directly to your LogScale cluster).
+
+## Status
+
+Baseline v0.1.0 — read-only visibility across detections, alerts, hosts, incidents,
+Falcon X IOC lookups, and NG-SIEM / LogScale search. No caching, no cross-page
+pagination beyond API limits, no mutating actions. Those are deliberate follow-ups.

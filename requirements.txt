@@ -1,0 +1,6 @@
+# NOTE: falconpy cannot be installed from PyPI on this machine (network filter
+# returns an empty package list for it). Install it from GitHub source instead:
+#   ./.venv/bin/python -m pip install --no-build-isolation "git+https://github.com/CrowdStrike/falconpy.git"
+# mcp + python-dotenv install normally from PyPI.
+mcp==1.9.4
+python-dotenv>=1.0.0
