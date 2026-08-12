@@ -57,6 +57,18 @@ def _print_incidents(d):
               f"status={r.get('status')}  alerts={r.get('alert_count')}  hosts={hosts}")
 
 
+def _print_ask(d):
+    if not d.get("ollama_ok"):
+        print(f"notice: {d.get('notice', 'Ollama unavailable')}", file=sys.stderr)
+    if d.get("function"):
+        print(f"→ {d['function']}({', '.join(f'{k}={v!r}' for k, v in (d.get('args') or {}).items())})")
+    if d.get("narrative"):
+        print(d["narrative"])
+    elif d.get("result"):
+        print(json.dumps(d.get("result"), indent=2, default=str))
+    return 0
+
+
 def _print_generic(label, d):
     if "error" in d:
         print(f"ERROR: {d['error']}", file=sys.stderr)
@@ -77,6 +89,7 @@ RENDERERS = {
     "alerts": _print_alerts,
     "hosts": _print_hosts,
     "incidents": _print_incidents,
+    "ask": _print_ask,
 }
 
 
@@ -133,6 +146,11 @@ def build_parser() -> argparse.ArgumentParser:
     io.add_argument("indicator")
     io.add_argument("--type", dest="indicator_type", default="ip_address")
 
+    aq = sub.add_parser("ask", parents=[common], help="ask a natural-language Falcon question (local Ollama)")
+    aq.add_argument("question")
+    aq.add_argument("--model", default=None, help="Ollama model (default: $OLLAMA_MODEL or LFM2.5-2.6B)")
+    aq.add_argument("--ollama-url", default=None, help="Ollama base URL (default: $OLLAMA_URL or http://localhost:11434)")
+
     return p
 
 
@@ -162,6 +180,8 @@ def main(argv=None) -> int:
             res = core.get_incident(args.id)
         elif args.cmd == "ioc":
             res = core.lookup_ioc(args.indicator, args.indicator_type)
+        elif args.cmd == "ask":
+            res = core.ask(args.question, model=args.model, ollama_url=args.ollama_url)
         else:
             return 2
     except Exception as e:
