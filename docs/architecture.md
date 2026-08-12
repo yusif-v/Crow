@@ -39,6 +39,14 @@ tools consistently.
 `core.py` is the single source of truth. Both `cli.py` and `server.py` import
 from it, so the CLI and the MCP tool surface can never drift apart.
 
+> **Detections & incidents live on the Alerts API.** CrowdStrike decommissioned
+> the legacy `detects` endpoint and removed the `incidents` endpoint (March
+> 2026). Crow therefore queries the unified **Alerts API** for everything:
+> detection-type alerts (`type:'correlation-detection'`) back the `detections`
+> commands, and incidents are synthesized by grouping related detection alerts
+> that share a `control_graph_id` (falling back to `aggregate_id` /
+> `composite_id`).
+
 ## How a call flows
 
 1. The front-end calls a `core.py` function (e.g. `core.list_detections(...)`).

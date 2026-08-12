@@ -25,6 +25,11 @@ Crow (repo)  ── outward name
 | Get an incident | `crow incident <id>` | `crow_get_incident` |
 | IOC lookup (Falcon X) | `crow ioc <value>` | `crow_lookup_ioc` |
 
+> **Note:** detections and incidents are served from the unified **Alerts API**.
+> CrowdStrike decommissioned the legacy `detects` endpoint and removed the
+> `incidents` endpoint (March 2026); incidents are synthesized by grouping
+> related detection alerts that share a control graph.
+
 See [docs/usage.md](docs/usage.md) for full command reference and examples.
 
 ## Repository layout
@@ -147,6 +152,8 @@ read-only logic, no agent required.
 
 ## Status
 
-Baseline v0.1.1 — read-only visibility across detections, alerts, hosts, incidents,
-and Falcon X IOC lookups. No caching, no cross-page
-pagination beyond API limits, no mutating actions. Those are deliberate follow-ups.
+v0.1.2 — read-only visibility across detections, alerts, hosts, incidents,
+and Falcon X IOC lookups. Detections and incidents are backed by the unified
+Alerts API (CrowdStrike decommissioned the legacy `detects` and `incidents`
+endpoints). No caching, no cross-page pagination beyond API limits, no mutating
+actions. Those are deliberate follow-ups.

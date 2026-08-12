@@ -18,10 +18,8 @@ In the Falcon console:
 
    | Scope | Used for |
    |---|---|
-   | `detections:read` | detections |
-   | `alerts:read` | alerts |
+   | `alerts:read` | detections, alerts, and incidents (unified Alerts API) |
    | `devices:read` | hosts / devices |
-   | `incidents:read` | incidents |
    | `falconx-indicators:read` | IOC lookups |
 
 4. Save. Copy the **Client ID** and **Client Secret** — you will not see the
@@ -30,7 +28,9 @@ In the Falcon console:
    `us-2`, `eu-1`, or `us-gov-1`).
 
 > Scope names do not always match the class name (e.g. `Hosts` needs
-> `devices:read`). The table above is verified.
+> `devices:read`). Detections and incidents are served from the unified
+> **Alerts API** — CrowdStrike decommissioned the legacy `detects` and
+> `incidents` endpoints, so they only need `alerts:read`.
 
 ## 2. Configure `.env`
 

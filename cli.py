@@ -22,23 +22,20 @@ import core
 
 
 # --- Human-friendly renderers (baseline: compact, scannable) -----------
-def _sev(v):
-    return v
-
-
 def _print_detections(d):
     rows = d.get("detections", [])
     print(f"Detections ({d.get('count', len(rows))}):")
     for r in rows:
-        print(f"  - {r.get('detection_id') or r.get('id')}  sev={r.get('max_severity')} "
-              f"tactic={r.get('tactic')}  behavior={r.get('behavior')}")
+        print(f"  - {r.get('detection_id') or r.get('id')}  sev={r.get('severity_name') or r.get('max_severity')} "
+              f"status={r.get('status')}  tactic={r.get('tactic') or '-'}  technique={r.get('technique') or '-'}  "
+              f"host={r.get('hostname') or '-'}")
 
 
 def _print_alerts(d):
     rows = d.get("alerts", [])
     print(f"Alerts ({d.get('count', len(rows))}):")
     for r in rows:
-        print(f"  - {r.get('id')}  sev={r.get('severity')}  "
+        print(f"  - {r.get('id')}  sev={r.get('severity_name')}  "
               f"created={r.get('created_timestamp')}")
 
 
@@ -54,8 +51,9 @@ def _print_incidents(d):
     rows = d.get("incidents", [])
     print(f"Incidents ({d.get('count', len(rows))}):")
     for r in rows:
-        print(f"  - {r.get('incident_id')}  name={r.get('name')}  "
-              f"sev={r.get('severity')}  status={r.get('status')}")
+        hosts = ",".join(r.get("hostnames") or []) or "-"
+        print(f"  - {r.get('incident_id')}  {r.get('name') or '-'}  sev={r.get('severity_name')}  "
+              f"status={r.get('status')}  alerts={r.get('alert_count')}  hosts={hosts}")
 
 
 def _print_generic(label, d):
@@ -82,49 +80,55 @@ RENDERERS = {
 
 
 def build_parser() -> argparse.ArgumentParser:
+    # Shared flags: accepted on the main parser AND every subparser, so
+    # both `crow --json detections` and `crow detections --json` work.
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
+                        help="emit raw JSON")
+    common.add_argument("--base-url", default=argparse.SUPPRESS,
+                        help="override BASE_URL for this call (e.g. https://api.us-2.crowdstrike.com)")
+
     p = argparse.ArgumentParser(
         prog="crow",
+        parents=[common],
         description=f"Crow (codename: {core.CODENAME}) — read-only Falcon CLI",
     )
-    p.add_argument("--json", action="store_true", help="emit raw JSON")
-    p.add_argument("--base-url", default=None,
-                   help="override BASE_URL for this call (e.g. https://api.us-2.crowdstrike.com)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    d = sub.add_parser("detections", help="list detections")
+    d = sub.add_parser("detections", parents=[common], help="list detections")
     d.add_argument("--filter", default="")
     d.add_argument("--severity-min", type=int, default=3)
     d.add_argument("-l", "--limit", type=int, default=25)
-    d.add_argument("--sort", default="last_behavior|desc")
+    d.add_argument("--sort", default="created_timestamp|desc")
 
-    gd = sub.add_parser("detection", help="get one detection by id")
+    gd = sub.add_parser("detection", parents=[common], help="get one detection by id")
     gd.add_argument("id")
 
-    a = sub.add_parser("alerts", help="list alerts")
+    a = sub.add_parser("alerts", parents=[common], help="list alerts")
     a.add_argument("--filter", default="")
     a.add_argument("-l", "--limit", type=int, default=25)
     a.add_argument("--sort", default="created_timestamp|desc")
 
-    ga = sub.add_parser("alert", help="get one alert by id")
+    ga = sub.add_parser("alert", parents=[common], help="get one alert by id")
     ga.add_argument("id")
 
-    h = sub.add_parser("hosts", help="list/search hosts")
+    h = sub.add_parser("hosts", parents=[common], help="list/search hosts")
     h.add_argument("--filter", default="")
     h.add_argument("-l", "--limit", type=int, default=25)
 
-    gh = sub.add_parser("host", help="get a host by hostname or id")
+    gh = sub.add_parser("host", parents=[common], help="get a host by hostname or id")
     gh.add_argument("--hostname", default="")
     gh.add_argument("--id", dest="device_id", default="")
 
-    i = sub.add_parser("incidents", help="list incidents")
+    i = sub.add_parser("incidents", parents=[common], help="list incidents")
     i.add_argument("--filter", default="")
     i.add_argument("-l", "--limit", type=int, default=25)
-    i.add_argument("--sort", default="modified_timestamp|desc")
+    i.add_argument("--sort", default="updated_timestamp|desc")
 
-    gi = sub.add_parser("incident", help="get one incident by id")
+    gi = sub.add_parser("incident", parents=[common], help="get one incident by id")
     gi.add_argument("id")
 
-    io = sub.add_parser("ioc", help="look up an IOC via Falcon X")
+    io = sub.add_parser("ioc", parents=[common], help="look up an IOC via Falcon X")
     io.add_argument("indicator")
     io.add_argument("--type", dest="indicator_type", default="ip_address")
 
@@ -133,9 +137,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
-    if args.base_url:
+    base_url = getattr(args, "base_url", None)
+    if base_url:
         import os
-        os.environ["BASE_URL"] = args.base_url
+        os.environ["BASE_URL"] = base_url
 
     try:
         if args.cmd == "detections":
@@ -162,7 +167,7 @@ def main(argv=None) -> int:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
 
-    if args.json:
+    if getattr(args, "json", False):
         print(json.dumps(res, indent=2, default=str))
         return 1 if "error" in res else 0
 
@@ -170,8 +175,8 @@ def main(argv=None) -> int:
         print(f"ERROR: {res['error']}", file=sys.stderr)
         return 1
 
-    renderer = RENDERERS.get(args.cmd if args.cmd in RENDERERS else None)
-    if renderer and args.cmd in ("detections", "alerts", "hosts", "incidents"):
+    renderer = RENDERERS.get(args.cmd)
+    if renderer:
         renderer(res)
         return 0
     return _print_generic(args.cmd, res)

@@ -12,7 +12,8 @@ Global flags:
 
 ## detections
 
-List detections.
+List detections (served from the unified Alerts API — the legacy `detects`
+endpoint was decommissioned by CrowdStrike).
 
 ```bash
 crow detections                                  # severity >= 3, default sort
@@ -74,21 +75,27 @@ Flags: `--hostname <name>`, `--id <device_id>`.
 
 ## incidents
 
-List incidents.
+List incidents. The legacy Incidents API was removed by CrowdStrike (March
+2026), so Crow synthesizes incidents by grouping related detection alerts that
+share a control graph.
 
 ```bash
-crow incidents --filter "severity:'High'"
-crow incidents --sort "modified_timestamp|desc"
+crow incidents
+crow incidents --filter "status:'new'"
+crow incidents --sort "updated_timestamp|desc"
 ```
 
-Flags: `--filter <FQL>`, `-l/--limit <n>`, `--sort <field>`.
+Flags: `--filter <FQL>`, `-l/--limit <n>`, `--sort <field>`. Incident IDs may be
+a control graph id (`ctg:...`), an aggregate id (`aggind:...`), or a composite
+alert id.
 
 ## incident
 
 Get one incident by ID.
 
 ```bash
-crow incident INC-123
+crow incident ctg:...
+crow incident aggind:...
 ```
 
 ## ioc
@@ -113,6 +120,9 @@ crow detections --severity-min 4 --json | jq -r '.detections[].detection_id'
 # Count of hosts on Windows
 crow hosts --filter "platform_name:'Windows'" --json | jq '.count'
 ```
+
+> `--json` and `--base-url` are accepted both before and after the subcommand:
+> `crow --json detections` and `crow detections --json` are equivalent.
 
 ## Exit codes
 

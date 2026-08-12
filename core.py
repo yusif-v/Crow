@@ -16,7 +16,22 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 
 # --- Identity -----------------------------------------------------------
 CODENAME = "Huginn"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
+
+# --- Severity mapping (legacy 1-5 scale <-> unified alert severity_name) -
+_SEV_LEVEL_TO_NAME = {
+    1: ["Informational", "Low", "Medium", "High", "Critical"],
+    2: ["Low", "Medium", "High", "Critical"],
+    3: ["Medium", "High", "Critical"],
+    4: ["High", "Critical"],
+    5: ["Critical"],
+}
+_SEV_NAME_TO_LEVEL = {name: lvl for lvl, names in _SEV_LEVEL_TO_NAME.items() for name in names}
+
+# Alert types that represent detections in the unified Alerts API (the
+# legacy /detects API has been decommissioned by CrowdStrike).
+DETECTION_ALERT_TYPES = ["correlation-detection"]
+INCIDENT_SOURCE_TYPES = ["correlation-detection", "signal", "ldt", "ods", "automated-lead"]
 
 # --- Base URL ----------------------------------------------------------
 def make_client(cls, **kwargs):
@@ -70,13 +85,11 @@ _CLIENTS = {}
 
 def _client(name: str):
     if name not in _CLIENTS:
-        from falconpy import Alerts, Detects, Hosts, Incidents, Intel
+        from falconpy import Alerts, Hosts, Intel
 
         mapping = {
             "alerts": Alerts,
-            "detects": Detects,
             "hosts": Hosts,
-            "incidents": Incidents,
             "intel": Intel,
         }
         _CLIENTS[name] = make_client(mapping[name])
@@ -84,10 +97,40 @@ def _client(name: str):
 
 
 # --- Read-only operations (return plain dicts) -------------------------
+def _severity_fql(severity_min: int) -> str:
+    """Map the legacy 1-5 severity level to a unified severity_name filter."""
+    names = _SEV_LEVEL_TO_NAME.get(int(severity_min), _SEV_LEVEL_TO_NAME[3])
+    quoted = ", ".join(f"'{n}'" for n in names)
+    return f"severity_name:[{quoted}]"
+
+
+def _detection_from_alert(a: dict) -> dict:
+    """Normalize a detection-type alert into the legacy detection shape."""
+    dev = a.get("device") or {}
+    return {
+        "detection_id": a.get("detection_id") or a.get("id"),
+        "id": a.get("id"),
+        "composite_id": a.get("composite_id"),
+        "severity_name": a.get("severity_name"),
+        "max_severity": _SEV_NAME_TO_LEVEL.get(a.get("severity_name")),
+        "status": a.get("status"),
+        "tactic": a.get("tactic"),
+        "technique": a.get("technique"),
+        "behavior": a.get("name"),
+        "hostname": dev.get("hostname") or (a.get("host_names") or [None])[0],
+        "created_timestamp": a.get("created_timestamp"),
+        "updated_timestamp": a.get("updated_timestamp"),
+        "_alert_type": a.get("type"),
+    }
+
+
 def list_detections(filter: str = "", severity_min: int = 3, limit: int = 25,
-                    sort: str = "last_behavior|desc") -> dict:
-    fql = filter or f"max_severity:>='{severity_min}'"
-    resp = _client("detects").query_detects(
+                    sort: str = "created_timestamp|desc") -> dict:
+    if filter:
+        fql = f"type:'{DETECTION_ALERT_TYPES[0]}'+{filter}"
+    else:
+        fql = f"type:'{DETECTION_ALERT_TYPES[0]}'+{_severity_fql(severity_min)}"
+    resp = _client("alerts").query_alerts_v2(
         parameters={"filter": fql, "limit": min(limit, 500), "sort": sort}
     )
     if not _ok(resp):
@@ -95,18 +138,27 @@ def list_detections(filter: str = "", severity_min: int = 3, limit: int = 25,
     ids = _resources(resp)
     if not ids:
         return {"detections": []}
-    det = _client("detects").get_detect_summaries(ids=ids)
+    det = _client("alerts").get_alerts_v2(composite_ids=ids)
     if not _ok(det):
-        return {"error": f"summaries: {_err(det)}"}
-    return {"count": len(_resources(det)), "detections": _clip(_resources(det), limit)}
+        return {"error": f"details: {_err(det)}"}
+    rows = [_detection_from_alert(a) for a in _resources(det)]
+    return {"count": len(rows), "detections": _clip(rows, limit)}
 
 
 def get_detection(detection_id: str) -> dict:
-    det = _client("detects").get_detect_summaries(ids=[detection_id])
+    resp = _client("alerts").query_alerts_v2(
+        parameters={"filter": f"detection_id:'{detection_id}'", "limit": 10}
+    )
+    if not _ok(resp):
+        return {"error": _err(resp)}
+    ids = _resources(resp)
+    if not ids:
+        return {"detection": None, "note": f"No detection found with id '{detection_id}'"}
+    det = _client("alerts").get_alerts_v2(composite_ids=ids)
     if not _ok(det):
-        return {"error": _err(det)}
-    res = _resources(det)
-    return {"detection": res[0] if res else None}
+        return {"error": f"details: {_err(det)}"}
+    rows = [_detection_from_alert(a) for a in _resources(det)]
+    return {"detection": rows[0] if rows else None}
 
 
 def list_alerts(filter: str = "", limit: int = 25,
@@ -127,8 +179,21 @@ def list_alerts(filter: str = "", limit: int = 25,
 
 def get_alert(alert_id: str) -> dict:
     det = _client("alerts").get_alerts_v2(composite_ids=[alert_id])
+    if _ok(det) and _resources(det):
+        return {"alert": _resources(det)[0]}
+    # Fall back: the caller may have passed the alert's `id` field rather than
+    # its composite_id (e.g. copied from `crow alerts` output).
+    q = _client("alerts").query_alerts_v2(
+        parameters={"filter": f"id:'{alert_id}'", "limit": 10}
+    )
+    if not _ok(q):
+        return {"error": _err(q)}
+    ids = _resources(q)
+    if not ids:
+        return {"alert": None}
+    det = _client("alerts").get_alerts_v2(composite_ids=ids)
     if not _ok(det):
-        return {"error": _err(det)}
+        return {"error": f"details: {_err(det)}"}
     res = _resources(det)
     return {"alert": res[0] if res else None}
 
@@ -172,32 +237,89 @@ def get_host(hostname: str = "", device_id: str = "") -> dict:
     return {"error": "Provide hostname or device_id"}
 
 
+def _incident_group_key(a: dict) -> str:
+    """Group key for synthesizing incidents from related detection alerts.
+
+    The legacy Incidents API was removed by CrowdStrike (Mar 2026), so incidents
+    are re-synthesized by grouping detection-type alerts that share a control
+    graph. Falls back to the composite id when no control graph is present.
+    """
+    return a.get("control_graph_id") or a.get("aggregate_id") or a.get("composite_id") or a.get("id")
+
+
+def _synthesize_incidents(alerts: list) -> list:
+    groups = {}
+    for a in alerts:
+        groups.setdefault(_incident_group_key(a), []).append(a)
+
+    incidents = []
+    for key, members in groups.items():
+        top = max(members, key=lambda m: (m.get("severity") or 0, m.get("created_timestamp") or ""))
+        hostnames = sorted({
+            (m.get("device") or {}).get("hostname") or (m.get("host_names") or [None])[0]
+            for m in members if (m.get("device") or {}).get("hostname") or (m.get("host_names") or [None])[0]
+        })
+        incidents.append({
+            "incident_id": key,
+            "name": top.get("name"),
+            "severity": top.get("severity"),
+            "severity_name": top.get("severity_name"),
+            "status": top.get("status"),
+            "hostnames": hostnames,
+            "created_timestamp": min((m.get("created_timestamp") or "") for m in members),
+            "updated_timestamp": max((m.get("updated_timestamp") or "") for m in members),
+            "alert_count": len(members),
+            "detection_ids": [m.get("detection_id") for m in members if m.get("detection_id")],
+            "alert_types": sorted({m.get("type") for m in members}),
+        })
+    incidents.sort(key=lambda i: i.get("updated_timestamp") or i.get("created_timestamp") or "", reverse=True)
+    return incidents
+
+
 def list_incidents(filter: str = "", limit: int = 25,
-                   sort: str = "modified_timestamp|desc") -> dict:
-    resp = _client("incidents").query_incidents(
-        parameters={"filter": filter, "limit": min(limit, 500), "sort": sort}
+                   sort: str = "updated_timestamp|desc") -> dict:
+    if filter:
+        fql = f"type:{INCIDENT_SOURCE_TYPES}+{filter}"
+    else:
+        fql = f"type:{INCIDENT_SOURCE_TYPES}"
+    resp = _client("alerts").query_alerts_v2(
+        parameters={"filter": fql, "limit": min(max(limit * 5, 100), 500), "sort": sort}
     )
     if not _ok(resp):
         return {"error": _err(resp)}
     ids = _resources(resp)
     if not ids:
         return {"incidents": []}
-    det = _client("incidents").get_incidents(ids=ids)
+    det = _client("alerts").get_alerts_v2(composite_ids=ids)
     if not _ok(det):
         return {"error": f"details: {_err(det)}"}
-    return {"count": len(_resources(det)), "incidents": _clip(_resources(det), limit)}
+    incidents = _synthesize_incidents(_resources(det))
+    return {"count": len(incidents), "incidents": _clip(incidents, limit)}
 
 
 def get_incident(incident_id: str) -> dict:
-    det = _client("incidents").get_incidents(ids=[incident_id])
+    if incident_id.startswith("ctg:") or incident_id.startswith("aggind:"):
+        fql = f"{'control_graph_id' if incident_id.startswith('ctg:') else 'aggregate_id'}:'{incident_id}'"
+        resp = _client("alerts").query_alerts_v2(parameters={"filter": fql, "limit": 100})
+        if not _ok(resp):
+            return {"error": _err(resp)}
+        ids = _resources(resp)
+        if ids:
+            det = _client("alerts").get_alerts_v2(composite_ids=ids)
+            if not _ok(det):
+                return {"error": f"details: {_err(det)}"}
+            inc = _synthesize_incidents(_resources(det))
+            return {"incident": inc[0] if inc else None}
+        return {"incident": None, "note": f"No incident found with id '{incident_id}'"}
+    det = _client("alerts").get_alerts_v2(composite_ids=[incident_id])
     if not _ok(det):
         return {"error": _err(det)}
     res = _resources(det)
-    return {"incident": res[0] if res else None}
+    return {"incident": _synthesize_incidents(res)[0] if res else None}
 
 
 def lookup_ioc(indicator: str, indicator_type: str = "ip_address") -> dict:
-    resp = _client("intel").query_intel_indicator_entities(
+    resp = _client("intel").query_indicator_entities(
         parameters={"filter": f"indicator:'{indicator}'+type:'{indicator_type}'", "limit": 50}
     )
     if not _ok(resp):

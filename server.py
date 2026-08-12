@@ -34,22 +34,22 @@ def main():
 
     @app.tool()
     def crow_list_detections(
-        filter: str = "", severity_min: int = 3, limit: int = 25, sort: str = "last_behavior|desc"
+        filter: str = "", severity_min: int = 3, limit: int = 25, sort: str = "created_timestamp|desc"
     ) -> dict:
-        """List CrowdStrike detections.
+        """List CrowdStrike detections (powered by the unified Alerts API).
 
         Args:
-            filter: FQL filter, e.g. "severity_name:'High'" or "status:'new'".
-            severity_min: minimum numeric severity (1-5) to include.
+            filter: additional FQL filter, e.g. "status:'new'".
+            severity_min: minimum severity level (1-5; 5 = Critical) to include.
             limit: max number of detections to return.
-            sort: sort field, e.g. 'last_behavior|desc'.
+            sort: sort field, e.g. 'created_timestamp|desc'.
         Returns: list of detection summaries with id, severity, tactic, etc.
         """
         return core.list_detections(filter, severity_min, limit, sort)
 
     @app.tool()
     def crow_get_detection(detection_id: str) -> dict:
-        """Get full detail for a single detection by its ID."""
+        """Get full detail for a single detection by its ID (via the Alerts API)."""
         return core.get_detection(detection_id)
 
     @app.tool()
@@ -84,19 +84,19 @@ def main():
         return core.get_host(hostname, device_id)
 
     @app.tool()
-    def crow_list_incidents(filter: str = "", limit: int = 25, sort: str = "modified_timestamp|desc") -> dict:
-        """List incidents.
+    def crow_list_incidents(filter: str = "", limit: int = 25, sort: str = "updated_timestamp|desc") -> dict:
+        """List incidents (synthesized by grouping related detection alerts).
 
         Args:
-            filter: FQL filter, e.g. "severity:'High'".
+            filter: additional FQL filter, e.g. "status:'new'".
             limit: max number of incidents.
-            sort: sort field, e.g. 'modified_timestamp|desc'.
+            sort: sort field, e.g. 'updated_timestamp|desc'.
         """
         return core.list_incidents(filter, limit, sort)
 
     @app.tool()
     def crow_get_incident(incident_id: str) -> dict:
-        """Get full detail for a single incident by its ID."""
+        """Get an incident by its ID (control graph / aggregate / composite id)."""
         return core.get_incident(incident_id)
 
     @app.tool()
