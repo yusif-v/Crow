@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 # --- Identity -----------------------------------------------------------
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 
 # --- Severity mapping (legacy 1-5 scale <-> unified alert severity_name) -
 _SEV_LEVEL_TO_NAME = {
@@ -103,8 +103,18 @@ def _severity_fql(severity_min: int) -> str:
     return f"severity_name:[{quoted}]"
 
 
+def _hostname_of(a: dict) -> str:
+    """Best-effort hostname from a Falcon alert/device payload."""
+    dev = a.get("device") or {}
+    return dev.get("hostname") or (a.get("host_names") or [None])[0] or ""
+
+
 def _detection_from_alert(a: dict) -> dict:
-    """Normalize a detection-type alert into the legacy detection shape."""
+    """Normalize a detection-type alert into the legacy detection shape.
+
+    Includes the rich fields analysts actually need (users, source IPs, file
+    artifacts, event ids) rather than only the legacy summary keys.
+    """
     dev = a.get("device") or {}
     return {
         "detection_id": a.get("detection_id") or a.get("id"),
@@ -116,11 +126,48 @@ def _detection_from_alert(a: dict) -> dict:
         "tactic": a.get("tactic"),
         "technique": a.get("technique"),
         "behavior": a.get("name"),
-        "hostname": dev.get("hostname") or (a.get("host_names") or [None])[0],
+        "display_name": a.get("display_name"),
+        "description": a.get("description"),
+        "hostname": _hostname_of(a),
+        "device_id": dev.get("device_id"),
+        "local_ip": dev.get("local_ip"),
+        "external_ip": dev.get("external_ip"),
+        "os_version": dev.get("os_version"),
+        "users": a.get("users") or [],
+        "user_names": list({u.get("user_name") for u in (a.get("users") or []) if u.get("user_name")}),
+        "source_ips": a.get("source_ips") or [],
+        "destination_ips": a.get("destination_ips") or [],
+        "source_hosts": a.get("source_hosts") or [],
+        "filename": a.get("filename"),
+        "filepath": a.get("filepath"),
+        "cmdline": a.get("cmdline"),
+        "sha256": a.get("sha256"),
+        "event_ids": a.get("event_ids"),
         "created_timestamp": a.get("created_timestamp"),
         "updated_timestamp": a.get("updated_timestamp"),
         "_alert_type": a.get("type"),
     }
+
+
+def _query_ids(client, method, params: dict, limit: int, page: int = 500):
+    """Page through a Falcon query and collect up to `limit` resource ids."""
+    ids = []
+    offset = 0
+    while len(ids) < limit:
+        p = dict(params)
+        p["limit"] = min(page, limit - len(ids))
+        p["offset"] = offset
+        resp = method(parameters=p)
+        if not _ok(resp):
+            return None, _err(resp)
+        batch = _resources(resp)
+        if not batch:
+            break
+        ids.extend(batch)
+        offset += len(batch)
+        if len(batch) < p["limit"]:
+            break
+    return ids[:limit], None
 
 
 def list_detections(filter: str = "", severity_min: int = 3, limit: int = 25,
@@ -129,19 +176,19 @@ def list_detections(filter: str = "", severity_min: int = 3, limit: int = 25,
         fql = f"type:'{DETECTION_ALERT_TYPES[0]}'+{filter}"
     else:
         fql = f"type:'{DETECTION_ALERT_TYPES[0]}'+{_severity_fql(severity_min)}"
-    resp = _client("alerts").query_alerts_v2(
-        parameters={"filter": fql, "limit": min(limit, 500), "sort": sort}
+    ids, err = _query_ids(
+        _client("alerts"), _client("alerts").query_alerts_v2,
+        {"filter": fql, "sort": sort}, limit,
     )
-    if not _ok(resp):
-        return {"error": _err(resp)}
-    ids = _resources(resp)
+    if err:
+        return {"error": err}
     if not ids:
         return {"detections": []}
     det = _client("alerts").get_alerts_v2(composite_ids=ids)
     if not _ok(det):
         return {"error": f"details: {_err(det)}"}
     rows = [_detection_from_alert(a) for a in _resources(det)]
-    return {"count": len(rows), "detections": _clip(rows, limit)}
+    return {"count": len(rows), "detections": rows}
 
 
 def get_detection(detection_id: str) -> dict:
@@ -160,26 +207,45 @@ def get_detection(detection_id: str) -> dict:
     return {"detection": rows[0] if rows else None}
 
 
+def _alert_summary(a: dict) -> dict:
+    """Attach host/ip fields to an alert for friendly rendering."""
+    return {
+        "id": a.get("id"),
+        "composite_id": a.get("composite_id"),
+        "name": a.get("name"),
+        "severity": a.get("severity"),
+        "severity_name": a.get("severity_name"),
+        "status": a.get("status"),
+        "tactic": a.get("tactic"),
+        "technique": a.get("technique"),
+        "hostname": _hostname_of(a),
+        "source_ips": a.get("source_ips") or [],
+        "created_timestamp": a.get("created_timestamp"),
+        "updated_timestamp": a.get("updated_timestamp"),
+    }
+
+
 def list_alerts(filter: str = "", limit: int = 25,
                 sort: str = "created_timestamp|desc") -> dict:
-    resp = _client("alerts").query_alerts_v2(
-        parameters={"filter": filter, "limit": min(limit, 500), "sort": sort}
+    ids, err = _query_ids(
+        _client("alerts"), _client("alerts").query_alerts_v2,
+        {"filter": filter, "sort": sort}, limit,
     )
-    if not _ok(resp):
-        return {"error": _err(resp)}
-    ids = _resources(resp)
+    if err:
+        return {"error": err}
     if not ids:
         return {"alerts": []}
     det = _client("alerts").get_alerts_v2(composite_ids=ids)
     if not _ok(det):
         return {"error": f"details: {_err(det)}"}
-    return {"count": len(_resources(det)), "alerts": _clip(_resources(det), limit)}
+    rows = [_alert_summary(a) for a in _resources(det)]
+    return {"count": len(rows), "alerts": rows}
 
 
 def get_alert(alert_id: str) -> dict:
     det = _client("alerts").get_alerts_v2(composite_ids=[alert_id])
     if _ok(det) and _resources(det):
-        return {"alert": _resources(det)[0]}
+        return {"alert": _alert_summary(_resources(det)[0])}
     # Fall back: the caller may have passed the alert's `id` field rather than
     # its composite_id (e.g. copied from `crow alerts` output).
     q = _client("alerts").query_alerts_v2(
@@ -194,22 +260,40 @@ def get_alert(alert_id: str) -> dict:
     if not _ok(det):
         return {"error": f"details: {_err(det)}"}
     res = _resources(det)
-    return {"alert": res[0] if res else None}
+    return {"alert": _alert_summary(res[0]) if res else None}
+
+
+def _host_summary(h: dict) -> dict:
+    return {
+        "device_id": h.get("device_id"),
+        "hostname": h.get("hostname"),
+        "platform_name": h.get("platform_name"),
+        "os_version": h.get("os_version"),
+        "status": h.get("status"),
+        "agent_version": h.get("agent_version"),
+        "local_ip": h.get("local_ip"),
+        "external_ip": h.get("external_ip"),
+        "last_seen": h.get("last_seen"),
+        "first_seen": h.get("first_seen"),
+        "product_type_desc": h.get("product_type_desc"),
+        "groups": h.get("groups"),
+    }
 
 
 def list_hosts(filter: str = "", limit: int = 25) -> dict:
-    resp = _client("hosts").query_devices_by_filter(
-        parameters={"filter": filter, "limit": min(limit, 500)}
+    ids, err = _query_ids(
+        _client("hosts"), _client("hosts").query_devices_by_filter,
+        {"filter": filter}, limit,
     )
-    if not _ok(resp):
-        return {"error": _err(resp)}
-    ids = _resources(resp)
+    if err:
+        return {"error": err}
     if not ids:
         return {"hosts": []}
     det = _client("hosts").get_device_details(ids=ids)
     if not _ok(det):
         return {"error": f"details: {_err(det)}"}
-    return {"count": len(_resources(det)), "hosts": _clip(_resources(det), limit)}
+    rows = [_host_summary(h) for h in _resources(det)]
+    return {"count": len(rows), "hosts": rows}
 
 
 def get_host(hostname: str = "", device_id: str = "") -> dict:
@@ -218,10 +302,10 @@ def get_host(hostname: str = "", device_id: str = "") -> dict:
         if not _ok(det):
             return {"error": _err(det)}
         res = _resources(det)
-        return {"host": res[0] if res else None}
+        return {"host": _host_summary(res[0]) if res else None}
     if hostname:
         q = _client("hosts").query_devices_by_filter(
-            parameters={"filter": f"hostname:'{hostname}'", "limit": 50}
+            parameters={"filter": f"hostname:'{hostname}'", "limit": 500}
         )
         if not _ok(q):
             return {"error": _err(q)}
@@ -232,7 +316,15 @@ def get_host(hostname: str = "", device_id: str = "") -> dict:
         if not _ok(det):
             return {"error": _err(det)}
         res = _resources(det)
-        return {"host": res[0] if res else None}
+        if len(res) == 1:
+            return {"host": _host_summary(res[0])}
+        # Multiple devices share this hostname (e.g. re-imaged / duplicate agent
+        # IDs). Return all of them so the caller can pick by device_id.
+        return {
+            "host": _host_summary(res[0]),
+            "hosts": [_host_summary(h) for h in res],
+            "note": f"{len(res)} devices match hostname '{hostname}' — refine by --id to disambiguate",
+        }
     return {"error": "Provide hostname or device_id"}
 
 
@@ -281,12 +373,15 @@ def list_incidents(filter: str = "", limit: int = 25,
         fql = f"type:{INCIDENT_SOURCE_TYPES}+{filter}"
     else:
         fql = f"type:{INCIDENT_SOURCE_TYPES}"
-    resp = _client("alerts").query_alerts_v2(
-        parameters={"filter": fql, "limit": min(max(limit * 5, 100), 500), "sort": sort}
+    # Incidents are synthesized from alerts that share a control graph, so
+    # fetch more raw alerts than the requested incident count to allow grouping.
+    raw_limit = min(max(limit * 5, 100), 2000)
+    ids, err = _query_ids(
+        _client("alerts"), _client("alerts").query_alerts_v2,
+        {"filter": fql, "sort": sort}, raw_limit,
     )
-    if not _ok(resp):
-        return {"error": _err(resp)}
-    ids = _resources(resp)
+    if err:
+        return {"error": err}
     if not ids:
         return {"incidents": []}
     det = _client("alerts").get_alerts_v2(composite_ids=ids)
@@ -322,7 +417,14 @@ def lookup_ioc(indicator: str, indicator_type: str = "ip_address") -> dict:
         parameters={"filter": f"indicator:'{indicator}'+type:'{indicator_type}'", "limit": 50}
     )
     if not _ok(resp):
-        return {"error": _err(resp)}
+        code = resp.get("status_code")
+        err = _err(resp)
+        if code == 403:
+            return {
+                "error": f"IOC lookup requires the falconx-indicators:read scope (HTTP 403: {err}). "
+                         "Add that scope to your Crow API client and re-run.",
+            }
+        return {"error": err}
     ids = _resources(resp)
     if not ids:
         return {"indicators": [], "note": "No matching indicators found"}

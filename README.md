@@ -146,8 +146,11 @@ read-only logic, no agent required.
 
 ## Status
 
-v0.1.2 — read-only visibility across detections, alerts, hosts, incidents,
+v0.1.3 — read-only visibility across detections, alerts, hosts, incidents,
 and Falcon X IOC lookups. Detections and incidents are backed by the unified
 Alerts API (CrowdStrike decommissioned the legacy `detects` and `incidents`
-endpoints). No caching, no cross-page pagination beyond API limits, no mutating
-actions. Those are deliberate follow-ups.
+endpoints). List commands paginate automatically past the API page limit;
+detections/alerts/hosts return rich analyst-friendly summaries (hosts, IPs,
+users); duplicate hostnames are disambiguated; IOC lookups report missing scope
+instead of failing cryptically. No caching, no mutating actions. Those are
+deliberate follow-ups.

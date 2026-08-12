@@ -35,8 +35,9 @@ def _print_alerts(d):
     rows = d.get("alerts", [])
     print(f"Alerts ({d.get('count', len(rows))}):")
     for r in rows:
-        print(f"  - {r.get('id')}  sev={r.get('severity_name')}  "
-              f"created={r.get('created_timestamp')}")
+        src = ",".join(r.get("source_ips") or []) or "-"
+        print(f"  - {r.get('id')}  sev={r.get('severity_name')}  host={r.get('hostname') or '-'}  "
+              f"src={src}  created={r.get('created_timestamp')}")
 
 
 def _print_hosts(d):
@@ -44,7 +45,7 @@ def _print_hosts(d):
     print(f"Hosts ({d.get('count', len(rows))}):")
     for r in rows:
         print(f"  - {r.get('hostname')}  id={r.get('device_id')}  "
-              f"plat={r.get('platform_name')}  status={r.get('status')}")
+              f"plat={r.get('platform_name')}  ip={r.get('local_ip') or '-'}  status={r.get('status')}")
 
 
 def _print_incidents(d):

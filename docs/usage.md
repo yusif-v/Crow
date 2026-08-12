@@ -60,7 +60,8 @@ crow hosts --filter "hostname:'web*'"
 crow hosts --filter "platform_name:'Windows'"
 ```
 
-Flags: `--filter <FQL>`, `-l/--limit <n>`.
+Flags: `--filter <FQL>`, `-l/--limit <n>`. Limits larger than the API page size
+(e.g. 500) are automatically paginated.
 
 ## host
 
@@ -72,6 +73,9 @@ crow host --id 1234567890abcdef
 ```
 
 Flags: `--hostname <name>`, `--id <device_id>`.
+
+If multiple devices share a hostname (e.g. re-imaged machines), `--hostname`
+returns all of them with a disambiguation note — refine with `--id`.
 
 ## incidents
 
