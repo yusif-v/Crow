@@ -8,7 +8,6 @@ from a local, chmod-600 .env file (loaded via python-dotenv).
 """
 
 import os
-import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -17,34 +16,9 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 
 # --- Identity -----------------------------------------------------------
 CODENAME = "Huginn"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
-# --- Cloud region resolution -------------------------------------------
-CLOUD_BASE = {
-    "us-1": "api.crowdstrike.com",
-    "us-2": "api.us-2.crowdstrike.com",
-    "eu-1": "api.eu-1.crowdstrike.com",
-    "us-gov-1": "api.laggar.gcw.crowdstrike.com",
-}
-
-
-def region_value(env_cloud: str | None) -> str:
-    """Map FALCON_CLOUD env to a FalconPy `cloud` arg.
-
-    'auto'/empty -> FalconPy auto-discovers the region (universal app, no
-    hardcoding). Any known region -> that region. Unknown -> helpful error.
-    """
-    c = (env_cloud or "auto").strip().lower()
-    if c in ("", "auto", "autodetect"):
-        return "auto"
-    if c not in CLOUD_BASE:
-        raise ValueError(
-            f"Unknown FALCON_CLOUD '{c}'. Use one of: "
-            f"{', '.join(CLOUD_BASE)} (or 'auto' for universal/auto-detect)."
-        )
-    return c
-
-
+# --- Base URL ----------------------------------------------------------
 def make_client(cls, **kwargs):
     """Instantiate a FalconPy service class with explicit local credentials."""
     client_id = os.environ.get("FALCON_CLIENT_ID")
@@ -54,11 +28,16 @@ def make_client(cls, **kwargs):
             "FALCON_CLIENT_ID / FALCON_CLIENT_SECRET are not set. "
             "Edit the Crow project .env file."
         )
-    cloud = region_value(os.environ.get("FALCON_CLOUD"))
+    base_url = os.environ.get("BASE_URL")
+    if not base_url:
+        raise RuntimeError(
+            "BASE_URL is not set. Edit the Crow project .env file "
+            "(e.g. https://api.us-2.crowdstrike.com)."
+        )
     return cls(
         client_id=client_id,
         client_secret=client_secret,
-        base_url=CLOUD_BASE.get(cloud, None) if cloud != "auto" else None,
+        base_url=base_url.rstrip("/"),
         **kwargs,
     )
 
@@ -140,14 +119,14 @@ def list_alerts(filter: str = "", limit: int = 25,
     ids = _resources(resp)
     if not ids:
         return {"alerts": []}
-    det = _client("alerts").get_alerts_v2(ids=ids)
+    det = _client("alerts").get_alerts_v2(composite_ids=ids)
     if not _ok(det):
         return {"error": f"details: {_err(det)}"}
     return {"count": len(_resources(det)), "alerts": _clip(_resources(det), limit)}
 
 
 def get_alert(alert_id: str) -> dict:
-    det = _client("alerts").get_alerts_v2(ids=[alert_id])
+    det = _client("alerts").get_alerts_v2(composite_ids=[alert_id])
     if not _ok(det):
         return {"error": _err(det)}
     res = _resources(det)
@@ -230,31 +209,3 @@ def lookup_ioc(indicator: str, indicator_type: str = "ip_address") -> dict:
     if not _ok(det):
         return {"error": f"details: {_err(det)}"}
     return {"count": len(_resources(det)), "indicators": _clip(_resources(det), 25)}
-
-
-def query_logscale(query: str, repo: str = "samples", limit: int = 100) -> dict:
-    """Run a LogScale / NG-SIEM query (needs a LogScale API token, not the OAuth client)."""
-    import requests
-
-    url = os.environ.get("FALCON_LOGSCALE_URL")
-    token = os.environ.get("FALCON_LOGSCALE_TOKEN")
-    if not url or not token:
-        return {"error": "FALCON_LOGSCALE_URL / FALCON_LOGSCALE_TOKEN not set in .env"}
-    base = url.rstrip("/")
-    endpoint = f"{base}/api/v1/repositories/{repo}/query"
-    body = {
-        "queryString": query,
-        "from": int(time.time() * 1000) - 24 * 3600 * 1000,
-        "to": int(time.time() * 1000),
-        "limit": min(limit, 1000),
-    }
-    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-    try:
-        r = requests.post(endpoint, json=body, headers=headers, timeout=60)
-    except Exception as e:
-        return {"error": f"request failed: {e}"}
-    if r.status_code != 200:
-        return {"error": f"LogScale HTTP {r.status_code}: {r.text[:300]}"}
-    data = r.json()
-    events = data.get("events") or data.get("records") or (data.get("data") or {}).get("events") or []
-    return {"count": len(events), "events": _clip(events, limit)}

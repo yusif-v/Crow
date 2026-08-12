@@ -8,7 +8,7 @@ Global flags:
 | Flag | Meaning |
 |---|---|
 | `--json` | Print the raw JSON payload (pipe to `jq`). |
-| `--cloud <region>` | Override `FALCON_CLOUD` for this one call (`us-1`, `us-2`, `eu-1`, `us-gov-1`, `auto`). |
+| `--base-url <url>` | Override `BASE_URL` for this one call (e.g. `https://api.us-2.crowdstrike.com`). |
 
 ## detections
 
@@ -103,20 +103,6 @@ crow ioc <sha256> --type sha256
 
 Flags: `indicator` (positional), `--type` (default `ip_address`: `ip_address`,
 `domain`, `md5`, `sha256`, ...).
-
-## logscale
-
-Run a LogScale / NG-SIEM query. Requires `FALCON_LOGSCALE_URL` and
-`FALCON_LOGSCALE_TOKEN` in `.env` (a *LogScale* API token, not the Falcon OAuth
-client).
-
-```bash
-crow logscale "#event_simpleName=ProcessRollup2"
-crow logscale "event_simpleName=ProcessRollup2 | head(50)" --repo samples
-```
-
-Flags: `query` (positional), `--repo <name>` (default `samples`), `-l/--limit <n>`.
-The query covers the last 24 hours by default.
 
 ## Piping with jq
 

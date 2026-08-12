@@ -110,27 +110,13 @@ def main():
         """
         return core.lookup_ioc(indicator, indicator_type)
 
-    @app.tool()
-    def crow_query_logscale(query: str, repo: str = "samples", limit: int = 100) -> dict:
-        """Run a LogScale / NG-SIEM query (LogScale API token required).
-
-        Args:
-            query: LogScale query language string, e.g. '#event_simpleName=ProcessRollup2'.
-            repo: repository name (default 'samples').
-            limit: max events to return.
-        Requires FALCON_LOGSCALE_URL and FALCON_LOGSCALE_TOKEN in .env. Note: NG-SIEM
-        uses a *LogScale* API token (Settings > NG-SIEM > API tokens), not the Falcon
-        OAuth client. The query hits the LogScale cluster directly.
-        """
-        return core.query_logscale(query, repo, limit)
-
     if args.selftest:
         print(f"Crow (codename: {core.CODENAME}) v{core.VERSION}")
         print("Registered tools:")
         for name in [
             "crow_list_detections", "crow_get_detection", "crow_list_alerts",
             "crow_get_alert", "crow_list_hosts", "crow_get_host", "crow_list_incidents",
-            "crow_get_incident", "crow_lookup_ioc", "crow_query_logscale",
+            "crow_get_incident", "crow_lookup_ioc",
         ]:
             print("  -", name)
         # Optional live connectivity check (read-only).

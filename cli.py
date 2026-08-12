@@ -11,7 +11,6 @@ Examples:
     ./cli.py host --hostname web01
     ./cli.py incident INC-123
     ./cli.py ioc 8.8.8.8 --type ip_address
-    ./cli.py logscale "#event_simpleName=ProcessRollup2" --repo samples
     ./cli.py detections --json            # raw JSON for piping/jq
 """
 
@@ -88,8 +87,8 @@ def build_parser() -> argparse.ArgumentParser:
         description=f"Crow (codename: {core.CODENAME}) — read-only Falcon CLI",
     )
     p.add_argument("--json", action="store_true", help="emit raw JSON")
-    p.add_argument("--cloud", default=None,
-                   help="override FALCON_CLOUD (us-1/us-2/eu-1/us-gov-1/auto)")
+    p.add_argument("--base-url", default=None,
+                   help="override BASE_URL for this call (e.g. https://api.us-2.crowdstrike.com)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     d = sub.add_parser("detections", help="list detections")
@@ -129,19 +128,14 @@ def build_parser() -> argparse.ArgumentParser:
     io.add_argument("indicator")
     io.add_argument("--type", dest="indicator_type", default="ip_address")
 
-    ls = sub.add_parser("logscale", help="run a LogScale / NG-SIEM query")
-    ls.add_argument("query")
-    ls.add_argument("--repo", default="samples")
-    ls.add_argument("-l", "--limit", type=int, default=100)
-
     return p
 
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
-    if args.cloud:
+    if args.base_url:
         import os
-        os.environ["FALCON_CLOUD"] = args.cloud
+        os.environ["BASE_URL"] = args.base_url
 
     try:
         if args.cmd == "detections":
@@ -162,8 +156,6 @@ def main(argv=None) -> int:
             res = core.get_incident(args.id)
         elif args.cmd == "ioc":
             res = core.lookup_ioc(args.indicator, args.indicator_type)
-        elif args.cmd == "logscale":
-            res = core.query_logscale(args.query, args.repo, args.limit)
         else:
             return 2
     except Exception as e:

@@ -43,7 +43,7 @@ from it, so the CLI and the MCP tool surface can never drift apart.
 
 1. The front-end calls a `core.py` function (e.g. `core.list_detections(...)`).
 2. `core.py` lazily builds a FalconPy client from `.env` credentials.
-3. FalconPy exchanges the Client ID / Secret for a token (region-aware) and makes
+3. FalconPy exchanges the Client ID / Secret for a token and makes
    the API call.
 4. The raw response is normalized to a plain Python dict: `{count, <items>}` on
    success, `{error: <message>}` on failure. The 207 Multi-Status case is treated
@@ -54,36 +54,22 @@ from it, so the CLI and the MCP tool surface can never drift apart.
 
 ## Authentication
 
-- **No hardcoded region.** `FALCON_CLOUD` in `.env` maps to a base URL, or `auto`
-  for SDK auto-discovery. This keeps the tool usable across tenants/regions.
+- **Explicit base URL.** `BASE_URL` in `.env` is the base URL for your Falcon
+  cloud region and is passed directly to FalconPy (`base_url=`). No region
+  mapping or SDK auto-discovery is involved.
 - Credentials are read from a local, chmod-600 `.env` via `python-dotenv`. They
-  are sent only to CrowdStrike (and, for NG-SIEM, to your LogScale cluster).
+  are sent only to CrowdStrike.
 - The MCP subprocess is launched by the client with a filtered environment; no
   secret is injected into the process beyond the local `.env`.
 
-## Region map
+## Base URL
 
-| Value | Base URL |
+| Cloud region | `BASE_URL` |
 |---|---|
-| `us-1` | `api.crowdstrike.com` |
-| `us-2` | `api.us-2.crowdstrike.com` |
-| `eu-1` | `api.eu-1.crowdstrike.com` |
-| `us-gov-1` | `api.laggar.gcw.crowdstrike.com` |
-| `auto` | SDK auto-discovers from credentials |
-
-## NG-SIEM / LogScale
-
-NG-SIEM does **not** use the Falcon OAuth client. It needs a separate LogScale
-API token and hits the LogScale query endpoint directly:
-
-```
-POST {FALCON_LOGSCALE_URL}/api/v1/repositories/{repo}/query
-Authorization: Bearer {FALCON_LOGSCALE_TOKEN}
-{ "queryString": "...", "from": <ms>, "to": <ms>, "limit": <n> }
-```
-
-This is isolated in `core.query_logscale`; if the LogScale env vars are unset, the
-function returns a clear error and no other capability is affected.
+| `us-1` | `https://api.crowdstrike.com` |
+| `us-2` | `https://api.us-2.crowdstrike.com` |
+| `eu-1` | `https://api.eu-1.crowdstrike.com` |
+| `us-gov-1` | `https://api.laggar.gcw.crowdstrike.com` |
 
 ## Safety model
 

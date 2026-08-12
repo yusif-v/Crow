@@ -24,7 +24,6 @@ Crow (repo)  ── outward name
 | List incidents | `crow incidents` | `crow_list_incidents` |
 | Get an incident | `crow incident <id>` | `crow_get_incident` |
 | IOC lookup (Falcon X) | `crow ioc <value>` | `crow_lookup_ioc` |
-| NG-SIEM / LogScale query | `crow logscale '<query>'` | `crow_query_logscale` |
 
 See [docs/usage.md](docs/usage.md) for full command reference and examples.
 
@@ -144,11 +143,10 @@ read-only logic, no agent required.
 - **Credentials stay local.** Your Client ID / Secret live only in a chmod-600
   `.env` on your machine. They are sent only to CrowdStrike's API. The MCP layer
   redacts credential-shaped strings from error messages.
-- **No third-party transit.** Queries go directly from your machine to CrowdStrike
-  (and, for NG-SIEM, directly to your LogScale cluster).
+- **No third-party transit.** Queries go directly from your machine to CrowdStrike.
 
 ## Status
 
-Baseline v0.1.0 — read-only visibility across detections, alerts, hosts, incidents,
-Falcon X IOC lookups, and NG-SIEM / LogScale search. No caching, no cross-page
+Baseline v0.1.1 — read-only visibility across detections, alerts, hosts, incidents,
+and Falcon X IOC lookups. No caching, no cross-page
 pagination beyond API limits, no mutating actions. Those are deliberate follow-ups.
