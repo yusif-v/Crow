@@ -5,10 +5,11 @@ A local, read-only assistant for your CrowdStrike Falcon tenant.
 - **Scope:** strictly **read-only**. The API client is scoped so the tool physically cannot mutate your tenant (no contain, no RTR, no incident writes).
 - **Front-ends:** a CLI (`cli.py`) and an MCP server (`server.py`) that both wrap the same shared logic in `core.py`, so they never diverge. The MCP server speaks the standard Model Context Protocol, so **any MCP-capable client** can use it — Claude Code, Cursor, Zed, any LLM harness or agent that supports MCP — not just one specific tool.
 
-## What it can do (v1, read-only)
+## What it can do (v0.2.0, read-only)
 
 | Capability | CLI command | MCP tool |
 |---|---|---|
+| Ask a question in natural language | `crow ask "..."` | `crow_ask` |
 | List detections | `crow detections` | `crow_list_detections` |
 | Get a detection | `crow detection <id>` | `crow_get_detection` |
 | List alerts | `crow alerts` | `crow_list_alerts` |
@@ -23,6 +24,14 @@ A local, read-only assistant for your CrowdStrike Falcon tenant.
 > CrowdStrike decommissioned the legacy `detects` endpoint and removed the
 > `incidents` endpoint (March 2026); incidents are synthesized by grouping
 > related detection alerts that share a control graph.
+
+### AI assistant (`crow ask`)
+
+`crow ask "..."` translates a natural-language question to the right read-only
+function, runs it, and summarizes the result with a **local** Ollama model
+(`LFM2.5-2.6B` by default) — no third-party transit. It's available as the
+`crow_ask` MCP tool too, so any MCP-capable agent can ask naturally. If Ollama
+is down or unconfigured it falls back to the raw results with a notice.
 
 See [docs/usage.md](docs/usage.md) for full command reference and examples.
 
@@ -146,8 +155,10 @@ read-only logic, no agent required.
 
 ## Status
 
-v0.1.3 — read-only visibility across detections, alerts, hosts, incidents,
-and Falcon X IOC lookups. Detections and incidents are backed by the unified
+v0.2.0 — read-only visibility across detections, alerts, hosts, incidents,
+and Falcon X IOC lookups, plus a **local AI assistant** (`crow ask` / `crow_ask`)
+that maps natural-language questions to the read-only functions and summarizes
+the results with Ollama. Detections and incidents are backed by the unified
 Alerts API (CrowdStrike decommissioned the legacy `detects` and `incidents`
 endpoints). List commands paginate automatically past the API page limit;
 detections/alerts/hosts return rich analyst-friendly summaries (hosts, IPs,

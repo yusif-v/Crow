@@ -115,6 +115,28 @@ crow ioc <sha256> --type sha256
 Flags: `indicator` (positional), `--type` (default `ip_address`: `ip_address`,
 `domain`, `md5`, `sha256`, ...).
 
+## ask
+
+Ask a natural-language question. Crow maps your question to the right
+read-only function, runs it, then summarizes the result with a local LLM
+(Ollama, `LFM2.5-2.6B` by default). If Ollama is down or unconfigured, Crow
+falls back to the raw function results with a notice.
+
+```bash
+crow ask "critical detections"                    # function+args, then a narrative
+crow ask "critical detections" --json             # structured: function, args, result, narrative
+crow ask "which hosts are online" --model qwen2.5:7b
+crow ask "show incidents from last week" --ollama-url http://localhost:11434
+```
+
+Flags: `--model <name>` (override `OLLAMA_MODEL`), `--ollama-url <url>`
+(override `OLLAMA_URL`). Configure the defaults in `.env`:
+
+```
+OLLAMA_URL=http://localhost:11434
+OLLAMA_MODEL=LFM2.5-2.6B
+```
+
 ## Piping with jq
 
 ```bash
