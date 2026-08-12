@@ -432,3 +432,58 @@ def lookup_ioc(indicator: str, indicator_type: str = "ip_address") -> dict:
     if not _ok(det):
         return {"error": f"details: {_err(det)}"}
     return {"count": len(_resources(det)), "indicators": _clip(_resources(det), 25)}
+
+
+def _ollama_client(model: str | None = None, ollama_url: str | None = None):
+    from llm import OllamaClient
+    url = ollama_url or os.environ.get("OLLAMA_URL", "http://localhost:11434")
+    mdl = model or os.environ.get("OLLAMA_MODEL", "LFM2.5-2.6B")
+    return OllamaClient(url=url, model=mdl)
+
+
+def ask(question: str, model: str | None = None, ollama_url: str | None = None) -> dict:
+    """Answer a natural-language question by mapping it to a read-only function."""
+    try:
+        client = _ollama_client(model, ollama_url)
+        if not client.is_available():
+            raise Exception("not available")
+    except Exception as e:
+        return {
+            "question": question,
+            "function": None,
+            "args": {},
+            "result": {},
+            "narrative": None,
+            "ollama_ok": False,
+            "notice": f"Ollama unavailable — add OLLAMA_URL/OLLAMA_MODEL to .env or start Ollama ({e}).",
+        }
+
+    from llm import pick_function, summarize
+    picked = pick_function(client, question)
+    if not picked:
+        return {
+            "question": question,
+            "function": None,
+            "args": {},
+            "result": {},
+            "narrative": None,
+            "ollama_ok": False,
+            "notice": "Could not map the question to a Crow function (Ollama response unparseable).",
+        }
+
+    from funcs import call_core
+    result = {}
+    try:
+        result = call_core(picked["function"], picked["args"])
+    except Exception as e:
+        result = {"error": str(e)}
+
+    narrative = summarize(client, question, result) if not result.get("error") else None
+    return {
+        "question": question,
+        "function": picked["function"],
+        "args": picked["args"],
+        "result": result,
+        "narrative": narrative,
+        "ollama_ok": True,
+    }
