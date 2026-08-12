@@ -11,3 +11,6 @@ __pycache__/
 # OS / editor
 .DS_Store
 *.swp
+
+# Local-only: specs, memory, state (never pushed to GitHub)
+.crow/
