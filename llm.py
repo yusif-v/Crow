@@ -1,5 +1,7 @@
 import os
+import json
 import requests
+import funcs
 
 
 class OllamaUnavailable(Exception):
@@ -36,3 +38,62 @@ class OllamaClient:
             raise OllamaUnavailable(f"Ollama HTTP {resp.status_code}: {str(resp.text)[:300]}")
         data = resp.json()
         return (data.get("message") or {}).get("content", "")
+
+
+def build_tools_schema() -> list:
+    tools = []
+    for entry in funcs.FUNCTION_REGISTRY:
+        props = {n: {"type": "string"} for n in entry["parameters"]}
+        tools.append({
+            "type": "function",
+            "function": {
+                "name": entry["name"],
+                "description": entry["description"],
+                "parameters": {
+                    "type": "object",
+                    "properties": props,
+                },
+            },
+        })
+    return tools
+
+
+def _registry_hint() -> str:
+    lines = []
+    for e in funcs.FUNCTION_REGISTRY:
+        lines.append(f"- {e['name']}: {e['description']} example: {e['example']}")
+    return "\n".join(lines)
+
+
+def pick_function(client, question: str) -> dict | None:
+    prompt = (
+        "You translate a security question into one Crow function call.\n"
+        f"Question: {question}\n\nAvailable functions:\n{_registry_hint()}\n\n"
+        'Reply with ONLY JSON: {"function": "<name>", "args": {<params>}}'
+    )
+    try:
+        raw = client.chat(prompt, tools=build_tools_schema(), format="json")
+    except Exception:
+        return None
+    try:
+        data = json.loads(raw)
+        fn = data.get("function")
+        args = data.get("args") or {}
+        if fn not in [e["name"] for e in funcs.FUNCTION_REGISTRY]:
+            return None
+        return {"function": fn, "args": args}
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def summarize(client, question: str, result: dict) -> str:
+    prompt = (
+        f"Question: {question}\n\nCrow fetched this result from CrowdStrike Falcon:\n"
+        f"{json.dumps(result, default=str)[:4000]}\n\n"
+        "Write a short, factual security summary (3-6 sentences). "
+        "If the result is an error or empty, say so plainly."
+    )
+    try:
+        return client.chat(prompt).strip()
+    except Exception:
+        return ""
