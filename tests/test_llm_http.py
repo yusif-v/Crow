@@ -27,6 +27,12 @@ class OllamaClientTest(unittest.TestCase):
         client, _ = self._client(payload={"message": {"content": "narrative"}})
         self.assertEqual(client.chat("q"), "narrative")
 
+    def test_chat_disables_streaming(self):
+        client, mock_post = self._client()
+        client.chat("q")
+        body = mock_post.call_args.args[1]
+        self.assertIs(body["stream"], False)
+
     def test_chat_raises_on_http_error(self):
         client, _ = self._client(status=500)
         with self.assertRaises(OllamaUnavailable):

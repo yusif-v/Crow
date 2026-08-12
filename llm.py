@@ -23,7 +23,7 @@ class OllamaClient:
             return False
 
     def chat(self, prompt: str, tools: list | None = None, format: str | None = None) -> str:
-        body = {"model": self.model, "messages": [{"role": "user", "content": prompt}]}
+        body = {"model": self.model, "messages": [{"role": "user", "content": prompt}], "stream": False}
         if tools is not None:
             body["tools"] = tools
         if format is not None:
