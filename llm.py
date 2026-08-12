@@ -65,16 +65,7 @@ def _registry_hint() -> str:
     return "\n".join(lines)
 
 
-def pick_function(client, question: str) -> dict | None:
-    prompt = (
-        "You translate a security question into one Crow function call.\n"
-        f"Question: {question}\n\nAvailable functions:\n{_registry_hint()}\n\n"
-        'Reply with ONLY JSON: {"function": "<name>", "args": {<params>}}'
-    )
-    try:
-        raw = client.chat(prompt, tools=build_tools_schema(), format="json")
-    except Exception:
-        return None
+def _parse_pick(raw: str) -> dict | None:
     try:
         data = json.loads(raw)
         fn = data.get("function")
@@ -84,6 +75,30 @@ def pick_function(client, question: str) -> dict | None:
         return {"function": fn, "args": args}
     except (ValueError, TypeError, AttributeError):
         return None
+
+
+def pick_function(client, question: str) -> dict | None:
+    prompt = (
+        "You translate a security question into one Crow function call.\n"
+        f"Question: {question}\n\nAvailable functions:\n{_registry_hint()}\n\n"
+        'Reply with ONLY JSON: {"function": "<name>", "args": {<params>}}'
+    )
+    # First attempt with native tool-calling. Some models (e.g. Liquid LFM)
+    # emit their own tool-call syntax that conflicts with Ollama's JSON
+    # formatter, producing malformed JSON — retry with format-only JSON.
+    attempts = [
+        {"tools": build_tools_schema(), "format": "json"},
+        {"format": "json"},
+    ]
+    for kwargs in attempts:
+        try:
+            raw = client.chat(prompt, **kwargs)
+        except Exception:
+            continue
+        picked = _parse_pick(raw)
+        if picked is not None:
+            return picked
+    return None
 
 
 def summarize(client, question: str, result: dict) -> str:

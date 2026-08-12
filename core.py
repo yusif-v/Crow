@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 # --- Identity -----------------------------------------------------------
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 # --- Severity mapping (legacy 1-5 scale <-> unified alert severity_name) -
 _SEV_LEVEL_TO_NAME = {
@@ -437,7 +437,7 @@ def lookup_ioc(indicator: str, indicator_type: str = "ip_address") -> dict:
 def _ollama_client(model: str | None = None, ollama_url: str | None = None):
     from llm import OllamaClient
     url = ollama_url or os.environ.get("OLLAMA_URL", "http://localhost:11434")
-    mdl = model or os.environ.get("OLLAMA_MODEL", "LFM2.5-2.6B")
+    mdl = model or os.environ.get("OLLAMA_MODEL", "hf.co/LiquidAI/LFM2.5-2.6B-GGUF:latest")
     return OllamaClient(url=url, model=mdl)
 
 

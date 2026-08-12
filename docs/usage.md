@@ -134,8 +134,10 @@ Flags: `--model <name>` (override `OLLAMA_MODEL`), `--ollama-url <url>`
 
 ```
 OLLAMA_URL=http://localhost:11434
-OLLAMA_MODEL=LFM2.5-2.6B
+OLLAMA_MODEL=hf.co/LiquidAI/LFM2.5-2.6B-GGUF:latest
 ```
+
+> Install the default model with: `ollama pull hf.co/LiquidAI/LFM2.5-2.6B-GGUF`
 
 ## Piping with jq
 

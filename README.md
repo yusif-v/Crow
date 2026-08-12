@@ -29,9 +29,10 @@ A local, read-only assistant for your CrowdStrike Falcon tenant.
 
 `crow ask "..."` translates a natural-language question to the right read-only
 function, runs it, and summarizes the result with a **local** Ollama model
-(`LFM2.5-2.6B` by default) — no third-party transit. It's available as the
-`crow_ask` MCP tool too, so any MCP-capable agent can ask naturally. If Ollama
-is down or unconfigured it falls back to the raw results with a notice.
+(`LFM2.5-2.6B`, e.g. `ollama pull hf.co/LiquidAI/LFM2.5-2.6B-GGUF`) — no
+third-party transit. It's available as the `crow_ask` MCP tool too, so any
+MCP-capable agent can ask naturally. If Ollama is down or unconfigured it falls
+back to the raw results with a notice.
 
 See [docs/usage.md](docs/usage.md) for full command reference and examples.
 
