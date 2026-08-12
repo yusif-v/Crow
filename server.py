@@ -18,6 +18,12 @@ import argparse
 import core
 from mcp.server.fastmcp import FastMCP
 
+TOOL_NAMES = [
+    "crow_list_detections", "crow_get_detection", "crow_list_alerts",
+    "crow_get_alert", "crow_list_hosts", "crow_get_host", "crow_list_incidents",
+    "crow_get_incident", "crow_lookup_ioc", "crow_ask",
+]
+
 
 def main():
     parser = argparse.ArgumentParser(description="Crow Falcon MCP server")
@@ -109,14 +115,22 @@ def main():
         """
         return core.lookup_ioc(indicator, indicator_type)
 
+    @app.tool()
+    def crow_ask(question: str, model: str = "") -> dict:
+        """Ask a natural-language Falcon question; Crow maps it to a read-only
+        function, runs it, and a local Ollama model summarizes the result.
+
+        Args:
+            question: e.g. "critical detections on Windows hosts".
+            model: optional Ollama model override (default: $OLLAMA_MODEL).
+        Returns: dict with question, function, args, result, narrative, ollama_ok.
+        """
+        return core.ask(question, model=model or None)
+
     if args.selftest:
         print(f"Crow v{core.VERSION}")
         print("Registered tools:")
-        for name in [
-            "crow_list_detections", "crow_get_detection", "crow_list_alerts",
-            "crow_get_alert", "crow_list_hosts", "crow_get_host", "crow_list_incidents",
-            "crow_get_incident", "crow_lookup_ioc",
-        ]:
+        for name in TOOL_NAMES:
             print("  -", name)
         # Optional live connectivity check (read-only).
         client_id = core.os.environ.get("FALCON_CLIENT_ID")
