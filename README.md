@@ -2,14 +2,8 @@
 
 A local, read-only assistant for your CrowdStrike Falcon tenant.
 
-- **Codename:** *Huginn* — Odin's raven of thought, the one that flies out, observes, and returns with what it saw. Fitting for a watcher that never touches anything.
 - **Scope:** strictly **read-only**. The API client is scoped so the tool physically cannot mutate your tenant (no contain, no RTR, no incident writes).
 - **Front-ends:** a CLI (`cli.py`) and an MCP server (`server.py`) that both wrap the same shared logic in `core.py`, so they never diverge. The MCP server speaks the standard Model Context Protocol, so **any MCP-capable client** can use it — Claude Code, Cursor, Zed, any LLM harness or agent that supports MCP — not just one specific tool.
-
-```
-Crow (repo)  ── outward name
-  └─ Huginn   ── internal codename (shown in --version / --selftest only)
-```
 
 ## What it can do (v1, read-only)
 

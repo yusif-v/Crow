@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Crow CLI — local CrowdStrike / Falcon read-only assistant (codename: Huginn).
+Crow CLI — local CrowdStrike / Falcon read-only assistant.
 
 Baseline CLI wrapping the shared read-only logic in core.py. All commands are
 READ-ONLY. Secrets come from the Crow project .env (chmod 600).
@@ -91,7 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="crow",
         parents=[common],
-        description=f"Crow (codename: {core.CODENAME}) — read-only Falcon CLI",
+        description="Crow — read-only Falcon CLI",
     )
     sub = p.add_subparsers(dest="cmd", required=True)
 

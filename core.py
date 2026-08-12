@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Crow — shared read-only Falcon logic (codename: Huginn).
+Crow — shared read-only Falcon logic.
 
 Imported by both the MCP server (server.py) and the CLI (cli.py) so the two
 front-ends never diverge. Every function here is READ-ONLY. Credentials come
@@ -15,7 +15,6 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 # --- Identity -----------------------------------------------------------
-CODENAME = "Huginn"
 VERSION = "0.1.2"
 
 # --- Severity mapping (legacy 1-5 scale <-> unified alert severity_name) -

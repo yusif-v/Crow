@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
 Crow — local CrowdStrike / Falcon read-only assistant (MCP server).
-Internal codename: Huginn.
 
 Speaks the Model Context Protocol so it can be wired into any MCP-capable client
 (Claude Code, Cursor, Zed, a custom agent, or any LLM harness).
@@ -10,7 +9,7 @@ in core.py (also used by cli.py) so the two front-ends never diverge.
 
 Run:
     ./.venv/bin/python server.py            # stdio MCP server (any MCP client)
-    ./.venv/bin/python server.py --version  # print codename + version
+    ./.venv/bin/python server.py --version  # print version
     ./.venv/bin/python server.py --selftest # list tools + optional live auth ping
 """
 
@@ -21,13 +20,13 @@ from mcp.server.fastmcp import FastMCP
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Crow (Huginn) Falcon MCP server")
-    parser.add_argument("--version", action="store_true", help="print codename + version and exit")
+    parser = argparse.ArgumentParser(description="Crow Falcon MCP server")
+    parser.add_argument("--version", action="store_true", help="print version and exit")
     parser.add_argument("--selftest", action="store_true", help="list tools + optional live auth ping")
     args = parser.parse_args()
 
     if args.version:
-        print(f"Crow (codename: {core.CODENAME}) v{core.VERSION}")
+        print(f"Crow v{core.VERSION}")
         return
 
     app = FastMCP("crow")
@@ -111,7 +110,7 @@ def main():
         return core.lookup_ioc(indicator, indicator_type)
 
     if args.selftest:
-        print(f"Crow (codename: {core.CODENAME}) v{core.VERSION}")
+        print(f"Crow v{core.VERSION}")
         print("Registered tools:")
         for name in [
             "crow_list_detections", "crow_get_detection", "crow_list_alerts",
