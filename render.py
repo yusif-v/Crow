@@ -185,3 +185,133 @@ def render_incidents(d):
         ["ID", "Name", "Severity", "Status", "#Alerts", "Hosts"],
         rows, _incident_row,
     )
+
+
+def render_detection(d):
+    det = d.get("detection")
+    if det is None:
+        return Text("(none)", style="dim")
+    return _details([
+        (None, [
+            _field("Detection ID", det.get("detection_id")),
+            _field("Severity", _sev_style(det.get("severity_name"))),
+            _field("Status", _status_style(det.get("status"))),
+            _field("Tactic", det.get("tactic")),
+            _field("Technique", det.get("technique")),
+            _field("Behavior", det.get("behavior")),
+            _field("Description", det.get("description")),
+        ]),
+        ("Host", [
+            _field("Hostname", det.get("hostname")),
+            _field("Device ID", det.get("device_id")),
+            _field("Local IP", det.get("local_ip")),
+            _field("External IP", det.get("external_ip")),
+            _field("OS Version", det.get("os_version")),
+            _field("Users", _fmt_list(det.get("user_names"))),
+            _field("Source IPs", _fmt_list(det.get("source_ips"))),
+        ]),
+        ("Artifacts", [
+            _field("Filename", det.get("filename")),
+            _field("Filepath", det.get("filepath")),
+            _field("CMDLine", det.get("cmdline")),
+            _field("SHA256", det.get("sha256")),
+        ]),
+        ("Timeline", [
+            _field("Created", _fmt_timestamp(det.get("created_timestamp"))),
+            _field("Updated", _fmt_timestamp(det.get("updated_timestamp"))),
+        ]),
+    ], title=f"Detection {det.get('detection_id') or det.get('id')}")
+
+
+def render_alert(d):
+    a = d.get("alert")
+    if a is None:
+        return Text("(none)", style="dim")
+    return _details([
+        (None, [
+            _field("ID", a.get("id")),
+            _field("Name", a.get("name")),
+            _field("Severity", _sev_style(a.get("severity_name"))),
+            _field("Status", _status_style(a.get("status"))),
+            _field("Tactic", a.get("tactic")),
+            _field("Technique", a.get("technique")),
+            _field("Host", a.get("hostname")),
+            _field("Source IPs", _fmt_list(a.get("source_ips"))),
+            _field("Created", _fmt_timestamp(a.get("created_timestamp"))),
+            _field("Updated", _fmt_timestamp(a.get("updated_timestamp"))),
+        ]),
+    ], title=f"Alert {a.get('id')}")
+
+
+def render_host(d):
+    h = d.get("host")
+    if h is None:
+        return Text("(none)", style="dim")
+    card = _details([
+        (None, [
+            _field("Device ID", h.get("device_id")),
+            _field("Hostname", h.get("hostname")),
+            _field("Platform", h.get("platform_name")),
+            _field("OS Version", h.get("os_version")),
+            _field("Status", _status_style(h.get("status"))),
+            _field("Agent Version", h.get("agent_version")),
+            _field("Local IP", h.get("local_ip")),
+            _field("External IP", h.get("external_ip")),
+            _field("First Seen", _fmt_timestamp(h.get("first_seen"))),
+            _field("Last Seen", _fmt_timestamp(h.get("last_seen"))),
+            _field("Product Type", h.get("product_type_desc")),
+            _field("Groups", _fmt_list(h.get("groups"))),
+        ]),
+    ], title=f"Host {h.get('hostname') or h.get('device_id')}")
+    parts = [card]
+    others = [o for o in (d.get("hosts") or []) if o.get("device_id") != h.get("device_id")]
+    if others:
+        parts.append(Text(""))
+        parts.append(Text("Other matching devices:", style="bold"))
+        for o in others:
+            parts.append(Text(f"  - {o.get('hostname') or '-'}  {o.get('device_id') or '-'}"))
+        if d.get("note"):
+            parts.append(Text(str(d["note"]), style="dim"))
+    return Group(*parts)
+
+
+def render_incident(d):
+    inc = d.get("incident")
+    if inc is None:
+        return Text("(none)", style="dim")
+    return _details([
+        (None, [
+            _field("Incident ID", inc.get("incident_id")),
+            _field("Name", inc.get("name")),
+            _field("Severity", _sev_style(inc.get("severity_name"))),
+            _field("Status", _status_style(inc.get("status"))),
+            _field("Hostnames", _fmt_list(inc.get("hostnames"))),
+            _field("Alert Count", inc.get("alert_count")),
+            _field("Detection IDs", _fmt_list(inc.get("detection_ids"))),
+            _field("Created", _fmt_timestamp(inc.get("created_timestamp"))),
+            _field("Updated", _fmt_timestamp(inc.get("updated_timestamp"))),
+        ]),
+    ], title=f"Incident {inc.get('incident_id')}")
+
+
+def render_ioc(d):
+    indicators = d.get("indicators") or []
+    if not indicators:
+        return Text("(none)", style="dim")
+    cards = []
+    for i in indicators:
+        cards.append(_details([
+            (None, [
+                _field("Indicator", i.get("indicator")),
+                _field("Type", i.get("type")),
+                _field("Confidence", i.get("malicious_confidence")),
+                _field("Actor", i.get("actor")),
+                _field("Reports", _fmt_list(i.get("reports"))),
+                _field("Malwares", _fmt_list(i.get("malwares"))),
+                _field("Published", _fmt_timestamp(i.get("published_date"))),
+                _field("First Seen", _fmt_timestamp(i.get("first_seen"))),
+                _field("Last Seen", _fmt_timestamp(i.get("last_seen"))),
+            ]),
+        ], title=f"IOC {i.get('indicator')}"))
+        cards.append(Text(""))
+    return Group(*cards)

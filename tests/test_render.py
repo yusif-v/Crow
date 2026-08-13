@@ -13,6 +13,74 @@ def render_text(renderable, width=120):
     return out.getvalue()
 
 
+class CardRenderTest(unittest.TestCase):
+    def test_detection_card(self):
+        d = {"detection": {
+            "detection_id": "019ff670a1f", "severity_name": "Critical",
+            "status": "new", "tactic": "Exfiltration", "technique": "FTP - Outbound",
+            "behavior": "Suspicious download", "description": "Archive staged",
+            "hostname": "web01", "device_id": "1234", "local_ip": "10.20.3.17",
+            "os_version": "Windows Server 2022", "user_names": ["jdoe"],
+            "source_ips": ["10.20.3.17"], "filename": "data.tar.gz",
+            "sha256": "a3f1", "created_timestamp": "2026-08-14T04:12:55Z",
+        }}
+        text = render_text(render.render_detection(d))
+        self.assertIn("Detection 019ff670a1f", text)
+        self.assertIn("Technique", text)
+        self.assertIn("data.tar.gz", text)
+        self.assertIn("jdoe", text)
+
+    def test_detection_none(self):
+        text = render_text(render.render_detection({"detection": None}))
+        self.assertIn("(none)", text)
+
+    def test_alert_card(self):
+        d = {"alert": {
+            "id": "ngsiem:abc", "name": "Suspicious", "severity_name": "High",
+            "status": "new", "hostname": "db01", "source_ips": ["10.20.4.2"],
+            "created_timestamp": "2026-08-14T04:12:55Z",
+        }}
+        text = render_text(render.render_alert(d))
+        self.assertIn("ngsiem:abc", text)
+        self.assertIn("Suspicious", text)
+
+    def test_host_card(self):
+        d = {"host": {
+            "device_id": "1234", "hostname": "web01", "platform_name": "Windows",
+            "os_version": "Server 2022", "status": "normal", "agent_version": "7.0",
+            "local_ip": "10.20.3.17", "groups": ["Servers"],
+        }}
+        text = render_text(render.render_host(d))
+        self.assertIn("web01", text)
+        self.assertIn("Servers", text)
+
+    def test_incident_card(self):
+        d = {"incident": {
+            "incident_id": "ctg:1", "name": "Suspicious outbound",
+            "severity_name": "High", "status": "new", "hostnames": ["web01"],
+            "alert_count": 3, "detection_ids": ["det:1"],
+            "updated_timestamp": "2026-08-14T04:20:01Z",
+        }}
+        text = render_text(render.render_incident(d))
+        self.assertIn("Suspicious outbound", text)
+        self.assertIn("det:1", text)
+
+    def test_ioc_card(self):
+        d = {"indicators": [{
+            "indicator": "8.8.8.8", "type": "ip_address",
+            "malicious_confidence": 85, "actor": "PUNCHBUGGY",
+            "reports": ["irc_payload"], "published_date": "2024-03-11T00:00:00Z",
+            "first_seen": "2024-01-02T08:00:00Z",
+        }]}
+        text = render_text(render.render_ioc(d))
+        self.assertIn("8.8.8.8", text)
+        self.assertIn("PUNCHBUGGY", text)
+
+    def test_ioc_none(self):
+        text = render_text(render.render_ioc({"indicators": []}))
+        self.assertIn("(none)", text)
+
+
 class HelperTest(unittest.TestCase):
     def test_collapse_shows_overflow(self):
         self.assertEqual(render._collapse(["a", "b", "c", "d"]), "a, b, c (+1)")
