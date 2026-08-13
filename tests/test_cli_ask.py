@@ -24,6 +24,18 @@ class CLIAskTest(unittest.TestCase):
             cli.main(["ask", "q", "--json"])
         self.assertIn('"ollama_ok"', "".join(str(c) for c in m_out.write.call_args_list))
 
+    @mock.patch("core.list_detections")
+    def test_detections_pretty(self, m_list):
+        m_list.return_value = {"count": 1, "detections": [{
+            "detection_id": "019ff670a1f", "severity_name": "Critical",
+            "status": "new", "tactic": "Exfiltration", "hostname": "web01",
+        }]}
+        with mock.patch("sys.stdout") as m_out:
+            cli.main(["detections", "--severity-min", "4"])
+        calls = "".join(str(c) for c in m_out.write.call_args_list)
+        self.assertIn("web01", calls)
+        self.assertIn("Detections", calls)
+
 
 if __name__ == "__main__":
     unittest.main()

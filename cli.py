@@ -20,60 +20,11 @@ import sys
 
 import core
 
-
-# --- Human-friendly renderers (baseline: compact, scannable) -----------
-def _print_detections(d):
-    rows = d.get("detections", [])
-    print(f"Detections ({d.get('count', len(rows))}):")
-    for r in rows:
-        print(f"  - {r.get('detection_id') or r.get('id')}  sev={r.get('severity_name') or r.get('max_severity')} "
-              f"status={r.get('status')}  tactic={r.get('tactic') or '-'}  technique={r.get('technique') or '-'}  "
-              f"host={r.get('hostname') or '-'}")
-
-
-def _print_alerts(d):
-    rows = d.get("alerts", [])
-    print(f"Alerts ({d.get('count', len(rows))}):")
-    for r in rows:
-        src = ",".join(r.get("source_ips") or []) or "-"
-        print(f"  - {r.get('id')}  sev={r.get('severity_name')}  host={r.get('hostname') or '-'}  "
-              f"src={src}  created={r.get('created_timestamp')}")
-
-
-def _print_hosts(d):
-    rows = d.get("hosts", [])
-    print(f"Hosts ({d.get('count', len(rows))}):")
-    for r in rows:
-        print(f"  - {r.get('hostname')}  id={r.get('device_id')}  "
-              f"plat={r.get('platform_name')}  ip={r.get('local_ip') or '-'}  status={r.get('status')}")
-
-
-def _print_incidents(d):
-    rows = d.get("incidents", [])
-    print(f"Incidents ({d.get('count', len(rows))}):")
-    for r in rows:
-        hosts = ",".join(r.get("hostnames") or []) or "-"
-        print(f"  - {r.get('incident_id')}  {r.get('name') or '-'}  sev={r.get('severity_name')}  "
-              f"status={r.get('status')}  alerts={r.get('alert_count')}  hosts={hosts}")
-
-
-def _print_ask(d):
-    if not d.get("ollama_ok"):
-        print(f"notice: {d.get('notice', 'Ollama unavailable')}", file=sys.stderr)
-    if d.get("function"):
-        print(f"→ {d['function']}({', '.join(f'{k}={v!r}' for k, v in (d.get('args') or {}).items())})")
-    if d.get("narrative"):
-        print(d["narrative"])
-    elif d.get("result"):
-        print(json.dumps(d.get("result"), indent=2, default=str))
-    return 0
+import render
+from rich.console import Console
 
 
 def _print_generic(label, d):
-    if "error" in d:
-        print(f"ERROR: {d['error']}", file=sys.stderr)
-        return 1
-    # Fall back to printing the first list-like key, else the dict.
     for k, v in d.items():
         if isinstance(v, list) and v:
             print(f"{label} ({d.get('count', len(v))}):")
@@ -84,13 +35,19 @@ def _print_generic(label, d):
     return 0
 
 
-RENDERERS = {
-    "detections": _print_detections,
-    "alerts": _print_alerts,
-    "hosts": _print_hosts,
-    "incidents": _print_incidents,
-    "ask": _print_ask,
-}
+class _ConsoleFile:
+    def __getattr__(self, name):
+        return getattr(sys.stdout, name)
+
+    @property
+    def rich_proxied_file(self):
+        return self
+
+    def write(self, text):
+        return sys.stdout.write(text)
+
+    def flush(self):
+        return sys.stdout.flush()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -196,9 +153,12 @@ def main(argv=None) -> int:
         print(f"ERROR: {res['error']}", file=sys.stderr)
         return 1
 
-    renderer = RENDERERS.get(args.cmd)
-    if renderer:
-        renderer(res)
+    if res.get("notice"):
+        print(res["notice"], file=sys.stderr)
+
+    rendered = render.render(args.cmd, res)
+    if rendered is not None:
+        Console(file=_ConsoleFile()).print(rendered)
         return 0
     return _print_generic(args.cmd, res)
 
