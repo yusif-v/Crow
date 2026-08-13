@@ -106,3 +106,82 @@ def _details(blocks, title=None):
             line.append(text)
             parts.append(line)
     return Group(*parts)
+
+
+def _detection_row(r):
+    return (
+        Text(_trunc(r.get("detection_id") or r.get("id") or "-", 16)),
+        _sev_style(r.get("severity_name")),
+        _status_style(r.get("status")),
+        Text(str(r.get("tactic") or "-")),
+        Text(str(r.get("hostname") or "-")),
+    )
+
+
+def render_detections(d):
+    rows = d.get("detections") or []
+    return _list_renderable(
+        f"Detections ({d.get('count', len(rows))})",
+        ["ID", "Severity", "Status", "Tactic", "Host"],
+        rows, _detection_row,
+    )
+
+
+def _alert_row(r):
+    return (
+        Text(_trunc(r.get("id") or "-", 16)),
+        _sev_style(r.get("severity_name")),
+        _status_style(r.get("status")),
+        Text(str(r.get("hostname") or "-")),
+        Text(_collapse(r.get("source_ips"))),
+        Text(str(r.get("created_timestamp") or "-")),
+    )
+
+
+def render_alerts(d):
+    rows = d.get("alerts") or []
+    return _list_renderable(
+        f"Alerts ({d.get('count', len(rows))})",
+        ["ID", "Severity", "Status", "Host", "Source IPs", "Created"],
+        rows, _alert_row,
+    )
+
+
+def _host_row(r):
+    return (
+        Text(str(r.get("hostname") or "-")),
+        Text(_trunc(r.get("device_id") or "-", 12)),
+        Text(str(r.get("platform_name") or "-")),
+        Text(str(r.get("os_version") or "-")),
+        Text(str(r.get("local_ip") or "-")),
+        _status_style(r.get("status")),
+    )
+
+
+def render_hosts(d):
+    rows = d.get("hosts") or []
+    return _list_renderable(
+        f"Hosts ({d.get('count', len(rows))})",
+        ["Hostname", "ID", "Platform", "OS Version", "Local IP", "Status"],
+        rows, _host_row,
+    )
+
+
+def _incident_row(r):
+    return (
+        Text(_trunc(r.get("incident_id") or "-", 16)),
+        Text(str(r.get("name") or "-")),
+        _sev_style(r.get("severity_name")),
+        _status_style(r.get("status")),
+        Text(str(r.get("alert_count") or "-")),
+        Text(_collapse(r.get("hostnames"))),
+    )
+
+
+def render_incidents(d):
+    rows = d.get("incidents") or []
+    return _list_renderable(
+        f"Incidents ({d.get('count', len(rows))})",
+        ["ID", "Name", "Severity", "Status", "#Alerts", "Hosts"],
+        rows, _incident_row,
+    )

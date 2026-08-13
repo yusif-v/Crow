@@ -50,5 +50,54 @@ class HelperTest(unittest.TestCase):
         self.assertIn("green", str(t.style))
 
 
+class ListRenderTest(unittest.TestCase):
+    def test_detections_table(self):
+        d = {"count": 1, "detections": [{
+            "detection_id": "019ff670a1f...e9d8", "severity_name": "Critical",
+            "status": "new", "tactic": "Exfiltration", "hostname": "web01",
+        }]}
+        text = render_text(render.render_detections(d))
+        self.assertIn("Detections (1)", text)
+        self.assertIn("Critical", text)
+        self.assertIn("web01", text)
+
+    def test_alerts_table(self):
+        d = {"count": 1, "alerts": [{
+            "id": "ngsiem:abc", "severity_name": "High", "status": "new",
+            "hostname": "db01", "source_ips": ["10.20.4.2"],
+            "created_timestamp": "2026-08-14T04:12:55Z",
+        }]}
+        text = render_text(render.render_alerts(d))
+        self.assertIn("Alerts (1)", text)
+        self.assertIn("10.20.4.2", text)
+        self.assertIn("db01", text)
+
+    def test_hosts_table(self):
+        d = {"count": 1, "hosts": [{
+            "hostname": "web01", "device_id": "1234", "platform_name": "Windows",
+            "os_version": "Server 2022", "local_ip": "10.20.3.17", "status": "normal",
+        }]}
+        text = render_text(render.render_hosts(d))
+        self.assertIn("Hosts (1)", text)
+        self.assertIn("Windows", text)
+        self.assertIn("10.20.3.17", text)
+
+    def test_incidents_table(self):
+        d = {"count": 1, "incidents": [{
+            "incident_id": "ctg:1", "name": "Suspicious outbound",
+            "severity_name": "High", "status": "new", "alert_count": 3,
+            "hostnames": ["web01"],
+        }]}
+        text = render_text(render.render_incidents(d))
+        self.assertIn("Incidents (1)", text)
+        self.assertIn("Suspicious outbound", text)
+        self.assertIn("web01", text)
+
+    def test_empty_list_shows_none(self):
+        text = render_text(render.render_detections({"detections": []}))
+        self.assertIn("Detections", text)
+        self.assertIn("(none)", text)
+
+
 if __name__ == "__main__":
     unittest.main()
