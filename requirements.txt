@@ -4,3 +4,4 @@
 # mcp + python-dotenv install normally from PyPI.
 mcp==1.9.4
 python-dotenv>=1.0.0
+rich>=15.0.0

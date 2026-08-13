@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 # --- Identity -----------------------------------------------------------
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 
 # --- Severity mapping (legacy 1-5 scale <-> unified alert severity_name) -
 _SEV_LEVEL_TO_NAME = {
