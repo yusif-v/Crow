@@ -7,8 +7,12 @@ Global flags:
 
 | Flag | Meaning |
 |---|---|
-| `--json` | Print the raw JSON payload (pipe to `jq`). |
+| `--json` | Print the raw JSON payload (pipe to `jq`). Human output is pretty-printed by default. |
 | `--base-url <url>` | Override `BASE_URL` for this one call (e.g. `https://api.us-2.crowdstrike.com`). |
+
+By default Crow prints human-friendly rich output (tables for lists, labeled
+detail cards for single records, color-coded by severity/status). Pass `--json`
+for the raw machine-readable payload instead.
 
 ## detections
 

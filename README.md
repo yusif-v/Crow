@@ -5,7 +5,7 @@ A local, read-only assistant for your CrowdStrike Falcon tenant.
 - **Scope:** strictly **read-only**. The API client is scoped so the tool physically cannot mutate your tenant (no contain, no RTR, no incident writes).
 - **Front-ends:** a CLI (`cli.py`) and an MCP server (`server.py`) that both wrap the same shared logic in `core.py`, so they never diverge. The MCP server speaks the standard Model Context Protocol, so **any MCP-capable client** can use it — Claude Code, Cursor, Zed, any LLM harness or agent that supports MCP — not just one specific tool.
 
-## What it can do (v0.2.0, read-only)
+## What it can do (v0.2.2, read-only)
 
 | Capability | CLI command | MCP tool |
 |---|---|---|
@@ -156,13 +156,6 @@ read-only logic, no agent required.
 
 ## Status
 
-v0.2.0 — read-only visibility across detections, alerts, hosts, incidents,
-and Falcon X IOC lookups, plus a **local AI assistant** (`crow ask` / `crow_ask`)
-that maps natural-language questions to the read-only functions and summarizes
-the results with Ollama. Detections and incidents are backed by the unified
-Alerts API (CrowdStrike decommissioned the legacy `detects` and `incidents`
-endpoints). List commands paginate automatically past the API page limit;
-detections/alerts/hosts return rich analyst-friendly summaries (hosts, IPs,
-users); duplicate hostnames are disambiguated; IOC lookups report missing scope
-instead of failing cryptically. No caching, no mutating actions. Those are
-deliberate follow-ups.
+v0.2.2 — every command now prints rich, readable output (tables for lists,
+labeled detail cards for single records, severity/status colors) while `--json`
+remains the raw machine path.
