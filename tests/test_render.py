@@ -167,5 +167,22 @@ class ListRenderTest(unittest.TestCase):
         self.assertIn("(none)", text)
 
 
+class AskAndDispatchTest(unittest.TestCase):
+    def test_ask_narrative(self):
+        d = {"function": "list_hosts", "args": {"limit": 1}, "narrative": "One host."}
+        text = render_text(render.render_ask(d))
+        self.assertIn("list_hosts", text)
+        self.assertIn("One host.", text)
+
+    def test_ask_result_dump(self):
+        d = {"function": None, "args": {}, "narrative": None,
+             "result": {"hosts": [{"hostname": "h"}]}}
+        text = render_text(render.render_ask(d))
+        self.assertIn("hostname", text)
+
+    def test_render_unknown_is_none(self):
+        self.assertIsNone(render.render("nope", {}))
+
+
 if __name__ == "__main__":
     unittest.main()

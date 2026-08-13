@@ -315,3 +315,36 @@ def render_ioc(d):
         ], title=f"IOC {i.get('indicator')}"))
         cards.append(Text(""))
     return Group(*cards)
+
+
+def render_ask(d):
+    import json
+
+    parts = []
+    if d.get("function"):
+        args = ", ".join(f"{k}={v!r}" for k, v in (d.get("args") or {}).items())
+        parts.append(Text(f"→ {d['function']}({args})", style="bold cyan"))
+    if d.get("narrative"):
+        parts.append(Text(str(d["narrative"])))
+    elif d.get("result"):
+        parts.append(Text(json.dumps(d.get("result"), indent=2, default=str)))
+    return Group(*parts)
+
+
+RENDERERS = {
+    "detections": render_detections,
+    "detection": render_detection,
+    "alerts": render_alerts,
+    "alert": render_alert,
+    "hosts": render_hosts,
+    "host": render_host,
+    "incidents": render_incidents,
+    "incident": render_incident,
+    "ioc": render_ioc,
+    "ask": render_ask,
+}
+
+
+def render(cmd, result):
+    fn = RENDERERS.get(cmd)
+    return fn(result) if fn else None
