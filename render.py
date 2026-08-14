@@ -25,6 +25,10 @@ _STATUS_STYLES = {
     "in_progress": "yellow",
     "closed": "green",
     "reopen": "green",
+    "normal": "green",
+    "contained": "yellow",
+    "lost_contact": "red",
+    "offline": "dim",
 }
 
 
@@ -190,7 +194,8 @@ def render_incidents(d):
 def render_detection(d):
     det = d.get("detection")
     if det is None:
-        return Text("(none)", style="dim")
+        note = Text(str(d.get("note")), style="dim") if d.get("note") else None
+        return Group(Text("(none)", style="dim"), note) if note else Text("(none)", style="dim")
     return _details([
         (None, [
             _field("Detection ID", det.get("detection_id")),
@@ -220,13 +225,14 @@ def render_detection(d):
             _field("Created", _fmt_timestamp(det.get("created_timestamp"))),
             _field("Updated", _fmt_timestamp(det.get("updated_timestamp"))),
         ]),
-    ], title=f"Detection {det.get('detection_id') or det.get('id')}")
+    ], title=f"Detection {det.get('detection_id') or det.get('id')}" if (det.get("detection_id") or det.get("id")) else "Detection")
 
 
 def render_alert(d):
     a = d.get("alert")
     if a is None:
-        return Text("(none)", style="dim")
+        note = Text(str(d.get("note")), style="dim") if d.get("note") else None
+        return Group(Text("(none)", style="dim"), note) if note else Text("(none)", style="dim")
     return _details([
         (None, [
             _field("ID", a.get("id")),
@@ -240,7 +246,7 @@ def render_alert(d):
             _field("Created", _fmt_timestamp(a.get("created_timestamp"))),
             _field("Updated", _fmt_timestamp(a.get("updated_timestamp"))),
         ]),
-    ], title=f"Alert {a.get('id')}")
+    ], title=f"Alert {a.get('id')}" if a.get("id") else "Alert")
 
 
 def render_host(d):
@@ -262,7 +268,7 @@ def render_host(d):
             _field("Product Type", h.get("product_type_desc")),
             _field("Groups", _fmt_list(h.get("groups"))),
         ]),
-    ], title=f"Host {h.get('hostname') or h.get('device_id')}")
+    ], title=f"Host {h.get('hostname') or h.get('device_id')}" if (h.get("hostname") or h.get("device_id")) else "Host")
     parts = [card]
     others = [o for o in (d.get("hosts") or []) if o.get("device_id") != h.get("device_id")]
     if others:
@@ -278,7 +284,8 @@ def render_host(d):
 def render_incident(d):
     inc = d.get("incident")
     if inc is None:
-        return Text("(none)", style="dim")
+        note = Text(str(d.get("note")), style="dim") if d.get("note") else None
+        return Group(Text("(none)", style="dim"), note) if note else Text("(none)", style="dim")
     return _details([
         (None, [
             _field("Incident ID", inc.get("incident_id")),
@@ -291,13 +298,14 @@ def render_incident(d):
             _field("Created", _fmt_timestamp(inc.get("created_timestamp"))),
             _field("Updated", _fmt_timestamp(inc.get("updated_timestamp"))),
         ]),
-    ], title=f"Incident {inc.get('incident_id')}")
+    ], title=f"Incident {inc.get('incident_id')}" if inc.get("incident_id") else "Incident")
 
 
 def render_ioc(d):
     indicators = d.get("indicators") or []
     if not indicators:
-        return Text("(none)", style="dim")
+        note = Text(str(d.get("note")), style="dim") if d.get("note") else None
+        return Group(Text("(none)", style="dim"), note) if note else Text("(none)", style="dim")
     cards = []
     for i in indicators:
         cards.append(_details([
@@ -305,9 +313,9 @@ def render_ioc(d):
                 _field("Indicator", i.get("indicator")),
                 _field("Type", i.get("type")),
                 _field("Confidence", i.get("malicious_confidence")),
-                _field("Actor", i.get("actor")),
+                _field("Actor", _fmt_list(i.get("actors") or i.get("actor"))),
                 _field("Reports", _fmt_list(i.get("reports"))),
-                _field("Malwares", _fmt_list(i.get("malwares"))),
+                _field("Malware Families", _fmt_list(i.get("malware_families") or i.get("malwares"))),
                 _field("Published", _fmt_timestamp(i.get("published_date"))),
                 _field("First Seen", _fmt_timestamp(i.get("first_seen"))),
                 _field("Last Seen", _fmt_timestamp(i.get("last_seen"))),

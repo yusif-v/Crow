@@ -154,7 +154,7 @@ def main(argv=None) -> int:
         return 1
 
     if res.get("notice"):
-        print(res["notice"], file=sys.stderr)
+        print(f"notice: {res['notice']}", file=sys.stderr)
 
     rendered = render.render(args.cmd, res)
     if rendered is not None:

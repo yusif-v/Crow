@@ -68,7 +68,7 @@ class CardRenderTest(unittest.TestCase):
     def test_ioc_card(self):
         d = {"indicators": [{
             "indicator": "8.8.8.8", "type": "ip_address",
-            "malicious_confidence": 85, "actor": "PUNCHBUGGY",
+            "malicious_confidence": 85, "actors": ["PUNCHBUGGY"],
             "reports": ["irc_payload"], "published_date": "2024-03-11T00:00:00Z",
             "first_seen": "2024-01-02T08:00:00Z",
         }]}
@@ -79,6 +79,25 @@ class CardRenderTest(unittest.TestCase):
     def test_ioc_none(self):
         text = render_text(render.render_ioc({"indicators": []}))
         self.assertIn("(none)", text)
+
+    def test_detection_none_with_note(self):
+        text = render_text(render.render_detection({"detection": None, "note": "No detection found with id 'x'"}))
+        self.assertIn("(none)", text)
+        self.assertIn("No detection found", text)
+
+    def test_ioc_none_with_note(self):
+        text = render_text(render.render_ioc({"indicators": [], "note": "No matching indicators found"}))
+        self.assertIn("No matching indicators found", text)
+
+    def test_host_disambiguation(self):
+        d = {"host": {"device_id": "1", "hostname": "web01"},
+             "hosts": [{"device_id": "1", "hostname": "web01"}, {"device_id": "2", "hostname": "web01-old"}],
+             "note": "2 devices match hostname 'web01'"}
+        text = render_text(render.render_host(d))
+        self.assertIn("web01", text)
+        self.assertIn("web01-old", text)
+        self.assertIn("Other matching devices", text)
+        self.assertIn("2 devices match", text)
 
 
 class HelperTest(unittest.TestCase):
