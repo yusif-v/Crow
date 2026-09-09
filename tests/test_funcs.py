@@ -4,7 +4,7 @@ import funcs
 
 class FuncsTest(unittest.TestCase):
     def test_registry_has_nine(self):
-        self.assertEqual(len(funcs.FUNCTION_REGISTRY), 9)
+        self.assertEqual(len(funcs.FUNCTION_REGISTRY), 11)
 
     def test_registry_names_match_core(self):
         import core

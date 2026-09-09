@@ -21,7 +21,8 @@ from mcp.server.fastmcp import FastMCP
 TOOL_NAMES = [
     "crow_list_detections", "crow_get_detection", "crow_list_alerts",
     "crow_get_alert", "crow_list_hosts", "crow_get_host", "crow_list_incidents",
-    "crow_get_incident", "crow_lookup_ioc", "crow_ask",
+    "crow_get_incident", "crow_list_vulnerabilities", "crow_get_vulnerability",
+    "crow_lookup_ioc", "crow_ask",
 ]
 
 
@@ -103,6 +104,25 @@ def main():
     def crow_get_incident(incident_id: str) -> dict:
         """Get an incident by its ID (control graph / aggregate / composite id)."""
         return core.get_incident(incident_id)
+
+    @app.tool()
+    def crow_list_vulnerabilities(
+        filter: str = "", severity: str = "", limit: int = 25, sort: str = "updated_timestamp|desc"
+    ) -> dict:
+        """List Spotlight vulnerabilities (CVEs found on hosts).
+
+        Args:
+            filter: additional FQL filter, e.g. "status:'open'".
+            severity: CVE severity, e.g. 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'.
+            limit: max number of vulnerabilities.
+            sort: sort field, e.g. 'updated_timestamp|desc'.
+        """
+        return core.list_vulnerabilities(filter, severity, limit, sort)
+
+    @app.tool()
+    def crow_get_vulnerability(vulnerability_id: str) -> dict:
+        """Get full detail for a single vulnerability by its ID."""
+        return core.get_vulnerability(vulnerability_id)
 
     @app.tool()
     def crow_lookup_ioc(indicator: str, indicator_type: str = "ip_address") -> dict:

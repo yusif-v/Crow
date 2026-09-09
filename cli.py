@@ -99,6 +99,15 @@ def build_parser() -> argparse.ArgumentParser:
     gi = sub.add_parser("incident", parents=[common], help="get one incident by id")
     gi.add_argument("id")
 
+    v = sub.add_parser("vulnerabilities", parents=[common], help="list Spotlight vulnerabilities")
+    v.add_argument("--filter", default="")
+    v.add_argument("--severity", default="", help="e.g. CRITICAL, HIGH, MEDIUM, LOW")
+    v.add_argument("-l", "--limit", type=int, default=25)
+    v.add_argument("--sort", default="updated_timestamp|desc")
+
+    gv = sub.add_parser("vulnerability", parents=[common], help="get one vulnerability by id")
+    gv.add_argument("id")
+
     io = sub.add_parser("ioc", parents=[common], help="look up an IOC via Falcon X")
     io.add_argument("indicator")
     io.add_argument("--type", dest="indicator_type", default="ip_address")
@@ -135,6 +144,10 @@ def main(argv=None) -> int:
             res = core.list_incidents(args.filter, args.limit, args.sort)
         elif args.cmd == "incident":
             res = core.get_incident(args.id)
+        elif args.cmd == "vulnerabilities":
+            res = core.list_vulnerabilities(args.filter, args.severity, args.limit, args.sort)
+        elif args.cmd == "vulnerability":
+            res = core.get_vulnerability(args.id)
         elif args.cmd == "ioc":
             res = core.lookup_ioc(args.indicator, args.indicator_type)
         elif args.cmd == "ask":

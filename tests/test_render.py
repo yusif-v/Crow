@@ -65,6 +65,17 @@ class CardRenderTest(unittest.TestCase):
         self.assertIn("Suspicious outbound", text)
         self.assertIn("det:1", text)
 
+    def test_vulnerability_card(self):
+        d = {"vulnerability": {
+            "cve_id": "CVE-2024-1234", "severity": "CRITICAL", "base_score": 9.8,
+            "exploit_status": "Actively exploited", "status": "open",
+            "hostname": "web01", "platform_name": "Windows",
+            "product_name_version": ["OpenSSL 1.1.1"],
+        }}
+        text = render_text(render.render_vulnerability(d))
+        self.assertIn("CVE-2024-1234", text)
+        self.assertIn("OpenSSL 1.1.1", text)
+
     def test_ioc_card(self):
         d = {"indicators": [{
             "indicator": "8.8.8.8", "type": "ip_address",
@@ -178,6 +189,16 @@ class ListRenderTest(unittest.TestCase):
         text = render_text(render.render_incidents(d))
         self.assertIn("Incidents (1)", text)
         self.assertIn("Suspicious outbound", text)
+        self.assertIn("web01", text)
+
+    def test_vulnerabilities_table(self):
+        d = {"count": 1, "vulnerabilities": [{
+            "cve_id": "CVE-2024-1234", "severity": "CRITICAL", "base_score": 9.8,
+            "status": "open", "hostname": "web01", "exploit_status": "Actively exploited",
+        }]}
+        text = render_text(render.render_vulnerabilities(d))
+        self.assertIn("Vulnerabilities (1)", text)
+        self.assertIn("CVE-2024-1234", text)
         self.assertIn("web01", text)
 
     def test_empty_list_shows_none(self):

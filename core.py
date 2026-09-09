@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 # --- Identity -----------------------------------------------------------
-VERSION = "0.2.2"
+VERSION = "0.2.3"
 
 # --- Severity mapping (legacy 1-5 scale <-> unified alert severity_name) -
 _SEV_LEVEL_TO_NAME = {
@@ -84,12 +84,13 @@ _CLIENTS = {}
 
 def _client(name: str):
     if name not in _CLIENTS:
-        from falconpy import Alerts, Hosts, Intel
+        from falconpy import Alerts, Hosts, Intel, SpotlightVulnerabilities
 
         mapping = {
             "alerts": Alerts,
             "hosts": Hosts,
             "intel": Intel,
+            "vulnerabilities": SpotlightVulnerabilities,
         }
         _CLIENTS[name] = make_client(mapping[name])
     return _CLIENTS[name]
@@ -432,6 +433,56 @@ def lookup_ioc(indicator: str, indicator_type: str = "ip_address") -> dict:
     if not _ok(det):
         return {"error": f"details: {_err(det)}"}
     return {"count": len(_resources(det)), "indicators": _clip(_resources(det), 25)}
+
+
+def _vuln_summary(v: dict) -> dict:
+    cve = v.get("cve") or {}
+    host = v.get("host_info") or {}
+    apps = v.get("apps") or []
+    return {
+        "id": v.get("id"),
+        "cve_id": cve.get("id"),
+        "severity": cve.get("severity"),
+        "base_score": cve.get("base_score"),
+        "exploit_status": cve.get("exploit_status"),
+        "status": v.get("status"),
+        "hostname": host.get("hostname"),
+        "device_id": v.get("aid"),
+        "platform_name": host.get("platform_name"),
+        "product_name_version": [f"{a.get('product_name_version')}" for a in apps if a.get("product_name_version")],
+        "created_timestamp": v.get("created_timestamp"),
+        "updated_timestamp": v.get("updated_timestamp"),
+    }
+
+
+def list_vulnerabilities(filter: str = "", severity: str = "", limit: int = 25,
+                         sort: str = "updated_timestamp|desc") -> dict:
+    fql = f"cve.severity:'{severity}'" if severity else ""
+    if filter:
+        fql = f"{fql}+{filter}" if fql else filter
+    ids, err = _query_ids(
+        _client("vulnerabilities"), _client("vulnerabilities").query_vulnerabilities,
+        {"filter": fql, "sort": sort} if fql else {"sort": sort}, limit,
+    )
+    if err:
+        return {"error": err}
+    if not ids:
+        return {"vulnerabilities": []}
+    det = _client("vulnerabilities").get_vulnerabilities(ids=ids)
+    if not _ok(det):
+        return {"error": f"details: {_err(det)}"}
+    rows = [_vuln_summary(v) for v in _resources(det)]
+    return {"count": len(rows), "vulnerabilities": rows}
+
+
+def get_vulnerability(vulnerability_id: str) -> dict:
+    det = _client("vulnerabilities").get_vulnerabilities(ids=[vulnerability_id])
+    if not _ok(det):
+        return {"error": _err(det)}
+    res = _resources(det)
+    if not res:
+        return {"vulnerability": None, "note": f"No vulnerability found with id '{vulnerability_id}'"}
+    return {"vulnerability": _vuln_summary(res[0])}
 
 
 def _ollama_client(model: str | None = None, ollama_url: str | None = None):

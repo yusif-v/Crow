@@ -18,13 +18,19 @@ _SEV_STYLES = {
     "Medium": "yellow",
     "Low": "blue",
     "Informational": "dim",
+    "CRITICAL": "bold red",
+    "HIGH": "bold magenta",
+    "MEDIUM": "yellow",
+    "LOW": "blue",
 }
 
 _STATUS_STYLES = {
     "new": "red",
+    "open": "red",
     "in_progress": "yellow",
     "closed": "green",
     "reopen": "green",
+    "expired": "dim",
     "normal": "green",
     "contained": "yellow",
     "lost_contact": "red",
@@ -81,9 +87,13 @@ def _to_text(value):
 
 
 def _list_renderable(title, columns, rows, render_row):
-    table = Table(title=title, box=box.ROUNDED, pad_edge=False, expand=False)
+    table = Table(
+        title=title, title_style="bold cyan", box=box.ROUNDED,
+        pad_edge=False, expand=False, header_style="bold",
+        row_styles=["", "dim"],
+    )
     for col in columns:
-        table.add_column(col)
+        table.add_column(col, no_wrap=True, overflow="ellipsis")
     if not rows:
         table.add_row(Text("(none)", style="dim"))
         return table
@@ -189,6 +199,54 @@ def render_incidents(d):
         ["ID", "Name", "Severity", "Status", "#Alerts", "Hosts"],
         rows, _incident_row,
     )
+
+
+def _vuln_row(r):
+    return (
+        Text(str(r.get("cve_id") or "-")),
+        _sev_style(r.get("severity")),
+        Text(str(r.get("base_score") or "-")),
+        _status_style(r.get("status")),
+        Text(str(r.get("hostname") or "-")),
+        Text(str(r.get("exploit_status") or "-")),
+    )
+
+
+def render_vulnerabilities(d):
+    rows = d.get("vulnerabilities") or []
+    return _list_renderable(
+        f"Vulnerabilities ({d.get('count', len(rows))})",
+        ["CVE", "Severity", "Score", "Status", "Host", "Exploit Status"],
+        rows, _vuln_row,
+    )
+
+
+def render_vulnerability(d):
+    v = d.get("vulnerability")
+    if v is None:
+        note = Text(str(d.get("note")), style="dim") if d.get("note") else None
+        return Group(Text("(none)", style="dim"), note) if note else Text("(none)", style="dim")
+    return _details([
+        (None, [
+            _field("CVE", v.get("cve_id")),
+            _field("Severity", _sev_style(v.get("severity"))),
+            _field("Base Score", v.get("base_score")),
+            _field("Exploit Status", v.get("exploit_status")),
+            _field("Status", _status_style(v.get("status"))),
+        ]),
+        ("Host", [
+            _field("Hostname", v.get("hostname")),
+            _field("Device ID", v.get("device_id")),
+            _field("Platform", v.get("platform_name")),
+        ]),
+        ("Affected Products", [
+            _field("Products", _fmt_list(v.get("product_name_version"))),
+        ]),
+        ("Timeline", [
+            _field("Created", _fmt_timestamp(v.get("created_timestamp"))),
+            _field("Updated", _fmt_timestamp(v.get("updated_timestamp"))),
+        ]),
+    ], title=f"Vulnerability {v.get('cve_id') or v.get('id')}" if (v.get("cve_id") or v.get("id")) else "Vulnerability")
 
 
 def render_detection(d):
@@ -348,6 +406,8 @@ RENDERERS = {
     "host": render_host,
     "incidents": render_incidents,
     "incident": render_incident,
+    "vulnerabilities": render_vulnerabilities,
+    "vulnerability": render_vulnerability,
     "ioc": render_ioc,
     "ask": render_ask,
 }

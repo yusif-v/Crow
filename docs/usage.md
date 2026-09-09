@@ -106,6 +106,26 @@ crow incident ctg:...
 crow incident aggind:...
 ```
 
+## vulnerabilities
+
+List Spotlight vulnerabilities (CVEs found on hosts).
+
+```bash
+crow vulnerabilities --severity CRITICAL
+crow vulnerabilities --filter "status:'open'"
+```
+
+Flags: `--filter <FQL>`, `--severity <CRITICAL|HIGH|MEDIUM|LOW>`, `-l/--limit <n>`,
+`--sort <field>` (default `updated_timestamp|desc`).
+
+## vulnerability
+
+Get one vulnerability by ID.
+
+```bash
+crow vulnerability <id>
+```
+
 ## ioc
 
 Look up an indicator of compromise via Falcon X Intel.

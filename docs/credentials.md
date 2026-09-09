@@ -20,6 +20,7 @@ In the Falcon console:
    |---|---|
    | `alerts:read` | detections, alerts, and incidents (unified Alerts API) |
    | `devices:read` | hosts / devices |
+   | `spotlight-vulnerabilities:read` | vulnerabilities |
    | `falconx-indicators:read` | IOC lookups |
 
 4. Save. Copy the **Client ID** and **Client Secret** — you will not see the

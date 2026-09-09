@@ -5,7 +5,7 @@ A local, read-only assistant for your CrowdStrike Falcon tenant.
 - **Scope:** strictly **read-only**. The API client is scoped so the tool physically cannot mutate your tenant (no contain, no RTR, no incident writes).
 - **Front-ends:** a CLI (`cli.py`) and an MCP server (`server.py`) that both wrap the same shared logic in `core.py`, so they never diverge. The MCP server speaks the standard Model Context Protocol, so **any MCP-capable client** can use it — Claude Code, Cursor, Zed, any LLM harness or agent that supports MCP — not just one specific tool.
 
-## What it can do (v0.2.2, read-only)
+## What it can do (v0.2.3, read-only)
 
 | Capability | CLI command | MCP tool |
 |---|---|---|
@@ -18,6 +18,8 @@ A local, read-only assistant for your CrowdStrike Falcon tenant.
 | Get a host | `crow host --hostname X` | `crow_get_host` |
 | List incidents | `crow incidents` | `crow_list_incidents` |
 | Get an incident | `crow incident <id>` | `crow_get_incident` |
+| List vulnerabilities (Spotlight) | `crow vulnerabilities` | `crow_list_vulnerabilities` |
+| Get a vulnerability | `crow vulnerability <id>` | `crow_get_vulnerability` |
 | IOC lookup (Falcon X) | `crow ioc <value>` | `crow_lookup_ioc` |
 
 > **Note:** detections and incidents are served from the unified **Alerts API**.
@@ -155,6 +157,10 @@ read-only logic, no agent required.
 - **No third-party transit.** Queries go directly from your machine to CrowdStrike.
 
 ## Status
+
+v0.2.3 — added Spotlight vulnerabilities (`crow vulnerabilities` /
+`crow vulnerability <id>`, `crow_list_vulnerabilities` / `crow_get_vulnerability`);
+CLI tables now truncate long cells instead of wrapping, so rows stay on one line.
 
 v0.2.2 — every command now prints rich, readable output (tables for lists,
 labeled detail cards for single records, severity/status colors) while `--json`

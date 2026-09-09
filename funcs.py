@@ -66,6 +66,23 @@ FUNCTION_REGISTRY = [
         "example": "get_incident(incident_id='ctg:...')",
     },
     {
+        "name": "list_vulnerabilities",
+        "description": "List Spotlight vulnerabilities (CVEs found on hosts).",
+        "parameters": {
+            "filter": {"type": "str", "default": ""},
+            "severity": {"type": "str", "default": ""},
+            "limit": {"type": "int", "default": 25},
+            "sort": {"type": "str", "default": "updated_timestamp|desc"},
+        },
+        "example": "list_vulnerabilities(severity='CRITICAL', limit=10)",
+    },
+    {
+        "name": "get_vulnerability",
+        "description": "Get full detail for a single vulnerability by its id.",
+        "parameters": {"vulnerability_id": {"type": "str"}},
+        "example": "get_vulnerability(vulnerability_id='...')",
+    },
+    {
         "name": "lookup_ioc",
         "description": "Look up an indicator of compromise via Falcon X Intel.",
         "parameters": {"indicator": {"type": "str"}, "indicator_type": {"type": "str", "default": "ip_address"}},

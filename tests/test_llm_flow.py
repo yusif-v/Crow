@@ -7,7 +7,7 @@ from llm import pick_function, summarize, build_tools_schema
 class LLMFlowTest(unittest.TestCase):
     def test_build_tools_schema_has_nine(self):
         schema = build_tools_schema()
-        self.assertEqual(len(schema), 9)
+        self.assertEqual(len(schema), 11)
         self.assertEqual(schema[0]["function"]["name"], "list_detections")
 
     def test_pick_function_parses_json(self):
